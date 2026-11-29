@@ -1,0 +1,45 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color: #101c2c;
+  background: #e6eef3;
+  font-family: "Schibsted Grotesk", sans-serif;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background:
+    radial-gradient(circle at 12% -10%, rgba(28, 78, 125, 0.16), transparent 32%),
+    linear-gradient(180deg, #f7fafc 0%, #e6eef3 28%, #dce6ee 100%);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid #1c4e7d;
+  outline-offset: 2px;
+}
+
+.perforation {
+  background-image: radial-gradient(circle at left, #e6eef3 7px, transparent 7.5px);
+  background-size: 18px 18px;
+  background-repeat: repeat-y;
+  background-position: left center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

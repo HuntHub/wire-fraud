@@ -1,0 +1,16 @@
+target/
+node_modules/
+dist/
+cdk.out/
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+override.tf
+override.tf.json
+.idea/
+*.iml
+.DS_Store
+frontend/.env
+*.log
+.cdk.staging/
