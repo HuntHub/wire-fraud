@@ -1,0 +1,14 @@
+package com.wireapproval.shared.domain;
+
+public enum EventType {
+    WIRE_SUBMITTED,
+    RISK_SCORED,
+    CALLBACK_REQUESTED,
+    CALLBACK_VERIFIED,
+    APPROVAL_REQUESTED,
+    GATE_APPROVED,
+    GATE_REJECTED,
+    FINAL_RELEASED,
+    WORKFLOW_EXPIRED,
+    QUARANTINED
+}

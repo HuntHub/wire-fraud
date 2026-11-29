@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SLICE="${1:?Usage: ./scripts/verify-feature <slice>/<version> (e.g. transfers/v1 or submit/v1)}"
+if [[ "$SLICE" != */v[0-9]* ]]; then
+  echo "ERROR: Slice must match <name>/v<N> (got '$SLICE')." >&2
+  exit 1
+fi
+
+NAME="${SLICE%/*}"
+VER="${SLICE#*/}"
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+
+resolve_java_21() {
+  if java -version 2>&1 | grep -q '"21\.'; then
+    return
+  fi
+  if command -v brew >/dev/null 2>&1; then
+    local brew_java
+    brew_java="$(brew --prefix openjdk@21 2>/dev/null)/libexec/openjdk.jdk/Contents/Home"
+    if [[ -x "$brew_java/bin/java" ]]; then
+      export JAVA_HOME="$brew_java"
+      export PATH="$JAVA_HOME/bin:$PATH"
+      return
+    fi
+  fi
+  echo "ERROR: Java 21 is required to verify backend slices." >&2
+  exit 1
+}
+
+FE_DIR="frontend/src/features/$NAME/$VER"
+BE_DIR="backend/src/main/java/com/wireapproval/features/$NAME/$VER"
+INFRA_DIR="infra/modules/$NAME/$VER"
+
+MATCHED=0
+
+if [[ -d "$FE_DIR" ]]; then
+  MATCHED=1
+  echo "=== Verifying Frontend Slice: $FE_DIR ==="
+  if grep -rnE "features/$NAME/v[0-9]+" "$FE_DIR" | grep -v "features/$NAME/$VER"; then
+    echo "ERROR: Cross-version import detected inside $FE_DIR!" >&2
+    exit 1
+  fi
+  npm --prefix frontend run typecheck
+  (cd frontend && npx eslint "src/features/$NAME/$VER")
+  npm --prefix frontend run depcruise
+fi
+
+if [[ -d "$BE_DIR" ]]; then
+  MATCHED=1
+  echo "=== Verifying Backend Slice: $BE_DIR ==="
+  if grep -rnE "com\.wireapproval\.features\.$NAME\.v[0-9]+" "$BE_DIR" | grep -v "com\.wireapproval\.features\.$NAME\.$VER"; then
+    echo "ERROR: Cross-version package reference detected inside $BE_DIR!" >&2
+    exit 1
+  fi
+  resolve_java_21
+  mvn -B -f backend/pom.xml test \
+    -Dtest="ArchitectureBoundariesTest,com/wireapproval/features/$NAME/$VER/**/*Test" \
+    -Dsurefire.failIfNoSpecifiedTests=false
+fi
+
+if [[ -d "$INFRA_DIR" ]]; then
+  MATCHED=1
+  echo "=== Verifying Infrastructure Module: $INFRA_DIR ==="
+  if command -v terraform >/dev/null 2>&1; then
+    terraform -chdir="$INFRA_DIR" fmt -check -recursive
+    terraform -chdir=infra validate
+  fi
+fi
+
+if [[ "$MATCHED" -eq 0 ]]; then
+  echo "ERROR: Slice '$SLICE' was not found in frontend/, backend/, or infra/modules/." >&2
+  exit 1
+fi
+
+echo "Slice verification passed for $SLICE."

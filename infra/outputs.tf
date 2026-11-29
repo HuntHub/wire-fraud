@@ -12,5 +12,5 @@ output "audit_bucket_name" {
 }
 
 output "state_machine_arn" {
-  value = aws_sfn_state_machine.wire.arn
+  value = module.transfers_v1.state_machine_arn
 }

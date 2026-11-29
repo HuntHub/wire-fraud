@@ -3,3 +3,8 @@ variable "jar_path" {
   type        = string
   default     = "../backend/target/wire-approval-engine.jar"
 }
+
+locals {
+  jar_file = abspath("${path.module}/${var.jar_path}")
+  jar_hash = filebase64sha256(local.jar_file)
+}

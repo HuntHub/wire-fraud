@@ -38,3 +38,49 @@ resource "aws_dynamodb_table" "wire" {
     enabled        = true
   }
 }
+
+data "aws_iam_policy_document" "table_access" {
+  statement {
+    sid = "ReadWriteTable"
+    actions = [
+      "dynamodb:BatchGetItem",
+      "dynamodb:BatchWriteItem",
+      "dynamodb:ConditionCheckItem",
+      "dynamodb:DeleteItem",
+      "dynamodb:DescribeTable",
+      "dynamodb:GetItem",
+      "dynamodb:PutItem",
+      "dynamodb:Query",
+      "dynamodb:Scan",
+      "dynamodb:UpdateItem",
+    ]
+    resources = [
+      aws_dynamodb_table.wire.arn,
+      "${aws_dynamodb_table.wire.arn}/index/*",
+    ]
+  }
+
+  statement {
+    sid       = "DenyDelete"
+    effect    = "Deny"
+    actions   = ["dynamodb:DeleteItem"]
+    resources = [aws_dynamodb_table.wire.arn]
+  }
+
+  statement {
+    sid       = "DenyEventAttributeUpdates"
+    effect    = "Deny"
+    actions   = ["dynamodb:UpdateItem"]
+    resources = [aws_dynamodb_table.wire.arn]
+    condition {
+      test     = "ForAnyValue:StringEquals"
+      variable = "dynamodb:Attributes"
+      values   = ["currentHash", "prevEventHash", "eventType", "eventId"]
+    }
+  }
+}
+
+resource "aws_iam_policy" "table_access" {
+  name_prefix = "wire-approval-table-"
+  policy      = data.aws_iam_policy_document.table_access.json
+}
