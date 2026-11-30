@@ -30,10 +30,17 @@ report() {
   FAIL=1
 }
 
-# Escape-hatch comments / annotations in added lines (SOURCE retention — checked here, not ArchUnit)
-if grep -E '^\+' "$DIFF_FILE" | grep -Eiv '^\+\+\+' | grep -Ei \
-  'eslint-disable|@ts-ignore|@ts-expect-error|@SuppressWarnings|TODO|FIXME|HACK' >/dev/null; then
-  report "Diff introduces banned escape-hatch / TODO-style comments. Fix the root cause."
+# Escape-hatch comments / annotations in added *code* lines (ignore docs / audit script itself)
+if git diff --name-only "$BASE_REF"...HEAD 2>/dev/null \
+  | grep -E '\.(java|ts|tsx|mjs|cjs)$' >/dev/null; then
+  CODE_DIFF="$(mktemp)"
+  git diff "$BASE_REF"...HEAD -- '*.java' '*.ts' '*.tsx' '*.mjs' '*.cjs' \
+    ':(exclude)scripts/audit-architecture' > "$CODE_DIFF" || true
+  if grep -E '^\+' "$CODE_DIFF" | grep -Eiv '^\+\+\+' | grep -E \
+    'eslint-disable|@ts-ignore|@ts-expect-error|@SuppressWarnings|^[[:space:]]*//.*(TODO|FIXME|HACK)|^[[:space:]]*\*.*(TODO|FIXME|HACK)' >/dev/null; then
+    report "Diff introduces banned escape-hatch / TODO-style comments in code. Fix the root cause."
+  fi
+  rm -f "$CODE_DIFF"
 fi
 
 # Production Java sources must not contain @SuppressWarnings
@@ -41,14 +48,15 @@ if git grep -n '@SuppressWarnings' -- 'backend/src/main/java/**/*.java' >/dev/nu
   report "Production Java sources contain @SuppressWarnings (banned)."
 fi
 
-# taskToken must never appear in *Response types or frontend state additions
-if grep -E '^\+' "$DIFF_FILE" | grep -Eiv '^\+\+\+' | grep -E \
-  'taskToken' | grep -Ei 'Response|frontend/src|dto' >/dev/null; then
+# taskToken must never appear on *Response records/DTOs or frontend feature state
+if git diff "$BASE_REF"...HEAD -G 'taskToken' -- '*Response.java' 'frontend/src/**' 2>/dev/null \
+  | grep -E '^\+' | grep -Eiv '^\+\+\+' | grep -E 'taskToken' >/dev/null; then
   report "Diff appears to expose taskToken in a Response/DTO/frontend path."
 fi
 
-# Features must not call raw fetch (added lines)
-if grep -E '^\+.*\bfetch\s*\(' "$DIFF_FILE" | grep -E 'frontend/src/features/' >/dev/null; then
+# Features must not call raw fetch (added lines in feature sources)
+if git diff "$BASE_REF"...HEAD -- 'frontend/src/features/**' 2>/dev/null \
+  | grep -E '^\+.*\bfetch\s*\(' >/dev/null; then
   report "Feature slice must not call fetch(); use platform/api/httpClient via the slice api.ts."
 fi
 

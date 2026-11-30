@@ -46,13 +46,41 @@ terraform apply
 
 Copy the `api_url` output. Objects in the audit bucket stay locked for 3 days, so `terraform destroy` can fail until that window passes.
 
-## Run the desk
+## Run the desk (local API, no Cognito)
+
+```bash
+# Terminal A — local Spring (in-memory Step Functions)
+JAVA_HOME="$(brew --prefix openjdk@21)/libexec/openjdk.jdk/Contents/Home" \
+  SPRING_PROFILES_ACTIVE=local SERVER_PORT=8080 \
+  mvn -f backend/pom.xml spring-boot:run \
+  -Dspring-boot.run.main-class=com.wireapproval.platform.runtime.WireApprovalApplication
+
+# Terminal B — Vite against local API (omit Cognito env vars)
+cd frontend
+cp .env.example .env
+# VITE_API_BASE_URL=http://127.0.0.1:8080
+npm install
+npm run dev -- --port 5174
+```
+
+## Hosted desk (CloudFront + Cognito)
+
+After `terraform apply`, publish the SPA:
+
+```bash
+.cursor/skills/deploy-wire-approval/scripts/deploy-frontend.sh
+```
+
+Open the `desk_url` output. Sign in as `cognito_operator_username` (temporary password from Terraform; change on first login). API routes require a Cognito JWT — anonymous callers cannot start workflows. After login, the persona bar still selects Alice/Carol/… for SoD demos.
+
+## Run the desk against AWS API from localhost
 
 ```bash
 cd frontend
-cp .env.example .env
-# set VITE_API_BASE_URL to the api_url value, with no trailing slash
-npm install
+# VITE_API_BASE_URL=<api_url>
+# VITE_COGNITO_DOMAIN=<cognito_hosted_ui_domain>
+# VITE_COGNITO_CLIENT_ID=<cognito_client_id>
+# VITE_COGNITO_REDIRECT_URI=http://127.0.0.1:5173/
 npm run dev
 ```
 

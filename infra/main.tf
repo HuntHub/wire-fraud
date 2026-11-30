@@ -11,6 +11,8 @@ module "transfers_v1" {
   lambda_assume_json = data.aws_iam_policy_document.lambda_assume.json
   api_id             = aws_apigatewayv2_api.http.id
   api_integration_id = aws_apigatewayv2_integration.api.id
+  authorization_type = local.api_jwt_authorization.authorization_type
+  authorizer_id      = local.api_jwt_authorization.authorizer_id
 }
 
 module "transfers_v2" {
@@ -26,6 +28,8 @@ module "transfers_v2" {
   lambda_assume_json = data.aws_iam_policy_document.lambda_assume.json
   api_id             = aws_apigatewayv2_api.http.id
   api_integration_id = aws_apigatewayv2_integration.api.id
+  authorization_type = local.api_jwt_authorization.authorization_type
+  authorizer_id      = local.api_jwt_authorization.authorizer_id
 }
 
 module "vendors_v1" {
@@ -34,6 +38,8 @@ module "vendors_v1" {
   version_tag        = "v1"
   api_id             = aws_apigatewayv2_api.http.id
   api_integration_id = aws_apigatewayv2_integration.api.id
+  authorization_type = local.api_jwt_authorization.authorization_type
+  authorizer_id      = local.api_jwt_authorization.authorizer_id
 }
 
 module "vendors_v2" {
@@ -42,4 +48,6 @@ module "vendors_v2" {
   version_tag        = "v2"
   api_id             = aws_apigatewayv2_api.http.id
   api_integration_id = aws_apigatewayv2_integration.api.id
+  authorization_type = local.api_jwt_authorization.authorization_type
+  authorizer_id      = local.api_jwt_authorization.authorizer_id
 }

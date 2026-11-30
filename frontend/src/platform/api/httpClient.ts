@@ -1,4 +1,5 @@
 import type { Persona } from "../../shared/domain/types";
+import { readSession } from "../auth/cognitoSession";
 
 export class ApiError extends Error {
   constructor(message: string, readonly status: number) {
@@ -18,6 +19,10 @@ export async function apiRequest<T>(persona: Persona, path: string, init: Reques
   const headers = new Headers(init.headers);
   headers.set("x-user-id", persona.userId);
   headers.set("x-user-role", persona.role);
+  const session = readSession();
+  if (session?.accessToken) {
+    headers.set("authorization", `Bearer ${session.accessToken}`);
+  }
   if (init.body) {
     headers.set("content-type", "application/json");
   }

@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { PERSONAS } from "../../shared/domain/types";
+import { useCognitoAuth } from "../auth/CognitoAuthContext";
 import { usePersona } from "../auth/PersonaContext";
 import { useActiveFlags, useFeatureVersionSelector } from "../flags/FlagContext";
 import {
@@ -34,6 +35,7 @@ function nyClock(now: Date): string {
 
 export function DeskShell() {
   const { persona, setPersona } = usePersona();
+  const cognito = useCognitoAuth();
   const activeFlags = useActiveFlags();
   const selectVersionFlag = useFeatureVersionSelector();
   const registeredFeatures = useMemo(() => listRegisteredFeatures(), []);
@@ -109,6 +111,15 @@ export function DeskShell() {
                 );
               })}
               <p className="font-mono text-xs text-[#D5E4F2]">New York {clock}</p>
+              {cognito.enabled && cognito.session && (
+                <button
+                  type="button"
+                  className="rounded-sm border border-[#35597A] px-2.5 py-1 font-mono text-[11px] tracking-wider text-[#A9C6DE]"
+                  onClick={() => cognito.logout()}
+                >
+                  Sign out ({cognito.session.username})
+                </button>
+              )}
             </div>
           </div>
           <div className="flex gap-2 overflow-x-auto pb-1" role="radiogroup" aria-label="Operator">

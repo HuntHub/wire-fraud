@@ -71,9 +71,21 @@ resource "aws_apigatewayv2_api" "http" {
   protocol_type = "HTTP"
 
   cors_configuration {
-    allow_headers = ["content-type", "x-user-id", "x-user-role", "idempotency-key"]
+    allow_headers = [
+      "content-type",
+      "authorization",
+      "x-user-id",
+      "x-user-role",
+      "idempotency-key",
+    ]
     allow_methods = ["GET", "POST", "OPTIONS"]
-    allow_origins = ["*"]
+    allow_origins = [
+      "https://${aws_cloudfront_distribution.desk.domain_name}",
+      "http://127.0.0.1:5173",
+      "http://localhost:5173",
+      "http://127.0.0.1:5174",
+      "http://localhost:5174",
+    ]
   }
 }
 

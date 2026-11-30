@@ -6,8 +6,10 @@ locals {
 }
 
 resource "aws_apigatewayv2_route" "vendors" {
-  for_each  = local.routes
-  api_id    = var.api_id
-  route_key = each.value
-  target    = "integrations/${var.api_integration_id}"
+  for_each           = local.routes
+  api_id             = var.api_id
+  route_key          = each.value
+  target             = "integrations/${var.api_integration_id}"
+  authorization_type = var.authorization_type
+  authorizer_id      = var.authorization_type == "JWT" ? var.authorizer_id : null
 }

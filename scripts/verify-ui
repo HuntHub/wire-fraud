@@ -129,14 +129,15 @@ async function openDossierFromSubmit() {
 }
 
 async function signVisibleGate(notes) {
-  await page.getByRole("button", { name: /Sign this gate/i }).first().click();
+  const gateButton = page.getByRole("button", { name: /Sign this gate|Verify by phone/i }).first();
+  await gateButton.click();
   const notesBox = page.locator("#decision-notes");
   if (await notesBox.count()) {
     await notesBox.fill(notes);
   } else {
     await page.getByPlaceholder(/Verified|notes|Spoke/i).fill(notes);
   }
-  await page.getByRole("button", { name: /Approve/i }).click();
+  await page.getByRole("button", { name: /^Approve$|Approve gate|Mark callback verified/i }).click();
 }
 
 if (scenario === "happy" || scenario === "all") {

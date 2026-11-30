@@ -5,7 +5,7 @@ description: Builds the wire-approval Java 21 backend JAR and deploys it with Te
 
 # Deploy wire approval
 
-Terraform in `infra/` is the only deploy path. It publishes one shaded JAR to the API Lambda and the worker Lambdas. The React app is not deployed here. After apply, `VITE_API_BASE_URL` is the `api_url` output with no trailing slash.
+Terraform in `infra/` is the only deploy path. It publishes one shaded JAR to the API Lambda and the worker Lambdas, plus Cognito + S3/CloudFront for the desk. After apply, publish the SPA with `.cursor/skills/deploy-wire-approval/scripts/deploy-frontend.sh` (sets `VITE_API_BASE_URL` and Cognito env from Terraform outputs).
 
 Run AWS and Terraform with unrestricted permissions. Use the default credentials in `~/.aws`. Region is `us-east-1` unless the environment overrides it.
 
@@ -48,4 +48,10 @@ Do not commit `.terraform/`, `*.tfstate`, or plan files. Commit `.terraform.lock
 
 ## Report
 
-After apply, print `api_url`, `table_name`, `audit_bucket_name`, and `state_machine_arn`.
+After apply, print `api_url`, `desk_url`, `cognito_hosted_ui_domain`, `cognito_client_id`, `cognito_operator_username`, `table_name`, `audit_bucket_name`, and `state_machine_arn`. Then run:
+
+```bash
+.cursor/skills/deploy-wire-approval/scripts/deploy-frontend.sh
+```
+
+First Cognito login uses `desk_operator_temporary_password` (default in `infra/variables` / `cognito.tf`); Hosted UI forces a password change.

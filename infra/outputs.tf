@@ -14,3 +14,32 @@ output "audit_bucket_name" {
 output "state_machine_arn" {
   value = module.transfers_v1.state_machine_arn
 }
+
+output "desk_url" {
+  description = "CloudFront URL for the Wire Desk SPA."
+  value       = "https://${aws_cloudfront_distribution.desk.domain_name}"
+}
+
+output "desk_bucket_name" {
+  value = aws_s3_bucket.desk.bucket
+}
+
+output "desk_distribution_id" {
+  value = aws_cloudfront_distribution.desk.id
+}
+
+output "cognito_user_pool_id" {
+  value = aws_cognito_user_pool.desk.id
+}
+
+output "cognito_client_id" {
+  value = aws_cognito_user_pool_client.desk.id
+}
+
+output "cognito_hosted_ui_domain" {
+  value = local.cognito_hosted_ui_domain
+}
+
+output "cognito_operator_username" {
+  value = var.desk_operator_username
+}

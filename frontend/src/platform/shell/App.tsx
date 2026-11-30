@@ -1,4 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactNode } from "react";
+import { CognitoAuthProvider, useCognitoAuth } from "../auth/CognitoAuthContext";
 import { PersonaProvider } from "../auth/PersonaContext";
 import { FlagProvider } from "../flags/FlagContext";
 import { DeskShell } from "./DeskShell";
@@ -12,14 +14,51 @@ const queryClient = new QueryClient({
   },
 });
 
+function AuthGate({ children }: { children: ReactNode }) {
+  const auth = useCognitoAuth();
+  if (!auth.enabled) {
+    return children;
+  }
+  if (!auth.ready) {
+    return <p className="p-8 text-sm">Checking Cognito session…</p>;
+  }
+  if (!auth.session) {
+    return (
+      <main className="mx-auto flex min-h-screen max-w-lg flex-col justify-center gap-4 p-8">
+        <h1 className="text-2xl font-semibold">Wire Desk</h1>
+        <p className="text-sm text-[#314556]">
+          Sign in with Cognito to reach the hosted API. Anonymous callers cannot start Step Functions workflows.
+        </p>
+        {auth.error && (
+          <p className="border border-stamp/40 bg-[#F8E8E4] px-3 py-2 text-sm text-stamp" role="alert">
+            {auth.error}
+          </p>
+        )}
+        <button
+          type="button"
+          className="rounded-sm bg-fed px-4 py-2 text-sm font-semibold text-white"
+          onClick={() => void auth.login()}
+        >
+          Sign in with Cognito
+        </button>
+      </main>
+    );
+  }
+  return children;
+}
+
 export function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <FlagProvider>
-        <PersonaProvider>
-          <DeskShell />
-        </PersonaProvider>
-      </FlagProvider>
+      <CognitoAuthProvider>
+        <FlagProvider>
+          <PersonaProvider>
+            <AuthGate>
+              <DeskShell />
+            </AuthGate>
+          </PersonaProvider>
+        </FlagProvider>
+      </CognitoAuthProvider>
     </QueryClientProvider>
   );
 }
