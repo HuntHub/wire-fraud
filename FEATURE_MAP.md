@@ -4,36 +4,38 @@
 
 | Slice | Active Version | Frontend (`frontend/src/features/`) | Backend (`com.wireapproval.features.`) | Infrastructure (`infra/modules/`) | Flag (`?flags=`) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Submit Wire** | `v1` | `submit/v1/` (`SubmitWireV1`) | Uses `transfers.v1` + `vendors.v1` | Uses `transfers/v1` + `vendors/v1` | `submit_v2` (reserved) |
-| **Transfer Queue** | `v1` | `queue/v1/` (`QueueV1`) | Uses `transfers.v1` | Uses `transfers/v1` | `queue_v2` (reserved) |
-| **Wire Dossier** | `v1` | `dossier/v1/` (`DossierV1`) | Uses `transfers.v1` | Uses `transfers/v1` | `dossier_v2` (reserved) |
-| **Transfers Engine** | `v1` | Consumed via `/api/v1/transfers*` | `transfers/v1/` (+ `worker/*`) | `infra/modules/transfers/v1/` | `STATE_MACHINE_ARN_V1` |
-| **Vendor Directory** | `v1` | Consumed via `/api/v1/vendors*` | `vendors/v1/` (implements `VendorDirectoryGateway`) | `infra/modules/vendors/v1/` | `/api/v1/vendors*` |
+| **Submit Wire** | `v1` (default), `v2` (flagged) | `submit/v1/`, `submit/v2/` (live risk preview) | Uses `transfers.v1` + `vendors.v*` | Uses `transfers/v1` + `vendors/v*` | `submit_v2` |
+| **Transfer Queue** | `v2` (default; `v1` retired) | `queue/v2/` (`QueueFeatureV2`) | Uses `transfers.v1` | Uses `transfers/v1` | — |
+| **Wire Dossier** | `v1` (default), `v2` (flagged) | `dossier/v1/`, `dossier/v2/` (gate timeline first) | Uses `transfers.v1` | Uses `transfers/v1` | `dossier_v2` |
+| **Vendor Directory UI** | `v1` | `vendors/v1/` | `vendors/v2` API (seed/list) | `vendors/v2` routes | — |
+| **Transfers Engine** | `v1` (default API), `v2` (side-by-side) | Consumed via `/api/v1/transfers*` (desk) / `/api/v2/transfers*` | `transfers/v1/`, `transfers/v2/` (`RiskPolicy`, 1h callback timeout) | `transfers/v1/`, `transfers/v2/` | `STATE_MACHINE_ARN_V1` / `V2` |
+| **Vendor Directory API** | `v1` + `v2` | — | `vendors/v1/`, `vendors/v2/` (+ Harbor Custody seed) | `vendors/v1/`, `vendors/v2/` | `/api/v1\|v2/vendors*` |
 
 ## Shared & Platform Foundations
 - **Frontend Shared (`frontend/src/shared/`):** `domain/types.ts`, `domain/eligibility.ts`, `ui/{StatusStamp,FormField,DetailItem}.tsx`.
 - **Frontend Platform (`frontend/src/platform/`):** `api/httpClient.ts`, `auth/PersonaContext.tsx`, `rbac/RequireRole.tsx`, `flags/FlagContext.tsx`, `shell/{DeskShell,FeatureSlot,App}.tsx`.
 - **Backend Shared (`com.wireapproval.shared`):** `domain/*` records/enums, `crypto/{AccountFingerprint,HashChainService,Timestamps}`, `error/*`.
-- **Backend Platform (`com.wireapproval.platform`):** `runtime/{WireApprovalApplication,StreamLambdaHandler}`, `identity/RequestIdentityResolver`, `web/{ApiExceptionHandler,LocalHealthController}`, `persistence/{WireApprovalRepository,DynamoWireApprovalRepository,InMemoryWireApprovalRepository}`, `integrations/{StepFunctionsGateway,AwsStepFunctionsGateway,VendorDirectoryGateway}`, `archiver/AuditStreamArchiverHandler`, `config/PlatformConfig`.
-- **Infra Platform (`infra/*.tf`):** `dynamodb.tf` (`WireApprovalTable`), `s3.tf` (audit bucket with Object Lock), `archiver.tf` (stream archiver Lambda), `api_gateway.tf` (HTTP API + shared API Lambda), `moved.tf`.
+- **Backend Platform (`com.wireapproval.platform`):** `runtime/{WireApprovalApplication,StreamLambdaHandler}`, `identity/{RequestIdentityResolver,BearerIdentityClaimsParser}`, `web/{ApiExceptionHandler,LocalHealthController,LocalAuditArchiveController}`, `persistence/{WireApprovalRepository,DynamoWireApprovalRepository,InMemoryWireApprovalRepository}`, `integrations/{StepFunctionsGateway,AwsStepFunctionsGateway,VendorDirectoryGateway,VersionedGatewaySelector,StepFunctionsArnResolver}`, `archiver/AuditStreamArchiverHandler`, `config/PlatformConfig`.
+- **Infra Platform (`infra/*.tf`):** `dynamodb.tf`, `s3.tf`, `archiver.tf`, `api_gateway.tf` (`STATE_MACHINE_ARN_PREFIX*`), `moved.tf`.
 
 ## Backend HTTP Endpoints
-- `POST /api/v1/vendors/seed` & `GET /api/v1/vendors` -> `features.vendors.v1.VendorController`
-- `POST /api/v1/transfers` -> `features.transfers.v1.TransferController.create` (`Idempotency-Key` required, `Role.SUBMITTER` only)
-- `GET /api/v1/transfers` -> `features.transfers.v1.TransferController.list` (omits audit events and `taskToken`)
-- `GET /api/v1/transfers/{id}` -> `features.transfers.v1.TransferController.get` (chronological events + `hashChainValid`, never `taskToken`)
-- `POST /api/v1/transfers/{id}/gates/{gateType}/{slot}/decision` -> `features.transfers.v1.TransferController.decide` (`APPROVE` | `REJECT`, enforces `SegregationOfDuties`)
-- `GET /health` -> `platform.web.LocalHealthController` (`@Profile("local")` readiness probe)
+- `POST /api/v1/vendors/seed` & `GET /api/v1/vendors` → `vendors.v1`
+- `POST /api/v2/vendors/seed` & `GET /api/v2/vendors` → `vendors.v2`
+- `POST /api/v1/transfers` → `transfers.v1` (`Idempotency-Key`, `SUBMITTER`)
+- `POST /api/v2/transfers` → `transfers.v2` (policy-as-data medium tier at $20k; ASL wait 3600s)
+- `GET /api/v{1,2}/transfers`, `GET …/{id}`, `POST …/gates/{gateType}/{slot}/decision`
+- `GET /health` → local readiness
+- `GET /api/local/audit-archive` → local Object Lock stand-in (`hashChainValid` entries)
 
-## Step Functions Workflow (`infra/modules/transfers/v1/asl.tftpl` & `features.transfers.v1.worker`)
-- `ValidateAndScoreRisk` -> `ValidateAndScoreRiskHandler` (`SINGLE` < 25, `DUAL_SEQUENTIAL` 25–49, `DUAL_PARALLEL` ≥ 50 or callback required)
-- `WaitForCallbackVerification` -> `CreateGateTokenHandler` (`CALLBACK / PRIMARY`, `CALLBACK_OFFICER`)
-- `SingleApproverGate` / `SequentialApproverStep1..2` / `ParallelDualApproval` -> `CreateGateTokenHandler` (`APPROVAL / SLOT_1..2`)
-- `FinalizeAndRelease` -> `FinalizeReleaseHandler` (`APPROVED_FOR_RELEASE`)
-- `HandleRejectionOrTimeout` -> `HandleRejectionOrTimeoutHandler` (`REJECTED` / `EXPIRED`, voids sibling pending gates)
-- `QuarantineTransfer` -> `QuarantineHandler` (`QUARANTINED` on unexpected worker failure)
+## Step Functions Workflow
+- `transfers/v1`: callback/approval waits up to 24h (`TimeoutSeconds: 86400`)
+- `transfers/v2`: same graph with `TimeoutSeconds: 3600` for faster demo expiry
+- Workers under `features.transfers.v{1,2}.worker`
 
 ## Verification Commands
-- `./scripts/verify-feature <slice>/v<N>`: Fast slice-scoped verification across matching `frontend`, `backend`, and `infra` slices plus cross-version isolation checks.
-- `./scripts/verify`: Full TypeScript, ESLint, `dependency-cruiser`, Maven unit + ArchUnit + `jqwik` property + `@Profile("local")` integration tests, and Terraform `fmt`/`validate`.
-- `./scripts/verify-ui`: Boots `@Profile("local")` backend + Vite frontend and runs headless Playwright end-to-end verification (saving screenshots and logs to `.artifacts/`).
+- `./scripts/verify-feature <slice>/v<N>`
+- `./scripts/verify`
+- `./scripts/verify-ui [--scenario happy|dual|sod|reject|all]`
+- `./scripts/verify-sod-hashchain`
+- `./scripts/audit-architecture [base-ref]`
+- `./scripts/doctor`

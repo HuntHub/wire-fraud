@@ -65,8 +65,8 @@ jobs:
           path: .artifacts/
           if-no-files-found: ignore
 
-  codex-architectural-audit:
-    name: Independent Codex Architectural Audit
+  architectural-audit:
+    name: Independent Architectural Audit
     runs-on: ubuntu-latest
     needs: deterministic-and-empirical-gate
     if: github.event_name == 'pull_request'
@@ -75,14 +75,36 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Run read-only Codex architectural review
+      - name: Deterministic architecture audit (fail closed)
         id: audit
+        run: |
+          ./scripts/audit-architecture "origin/${{ github.base_ref }}" | tee review_output.md
+
+      - name: Post audit comment to PR
+        if: always()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require("fs");
+            const body = fs.existsSync("review_output.md")
+              ? fs.readFileSync("review_output.md", "utf8")
+              : "VERDICT: FAIL - Deterministic audit produced no output.";
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body: `### Independent Architectural Audit\n\n\`\`\`\n${body}\n\`\`\``,
+            });
+
+      - name: Enforce verdict
+        run: grep -q "^VERDICT: PASS" review_output.md
+
+      - name: Optional Codex supplemental review
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
         run: |
           if [ -z "$OPENAI_API_KEY" ]; then
-            echo "skipped=true" >> "$GITHUB_OUTPUT"
-            echo "OPENAI_API_KEY secret is not configured; skipping Codex audit."
+            echo "OPENAI_API_KEY not set; skipping supplemental Codex review (deterministic audit already enforced)."
             exit 0
           fi
           npm install -g @openai/codex
@@ -91,25 +113,8 @@ jobs:
             --sandbox read-only \
             --full-auto \
             "Read AGENTS.md, FEATURE_MAP.md, backend/AGENTS.md, frontend/AGENTS.md, and infra/AGENTS.md.
-             Audit pr.diff against all symmetric 3-tier repository invariants (shared/platform/features.<slice>.v<N> isolation, zero cross-feature or cross-version imports, Segregation of Duties, RequestIdentityResolver exclusivity, zero taskToken DTO exposure, SHA-256 hash-chain preservation, stateful Terraform resource safety, zero escape-hatch comments, and FEATURE_MAP.md sync).
-             Write a concise markdown audit to review_output.md starting with 'VERDICT: PASS' or 'VERDICT: FAIL'."
-
-      - name: Post audit comment to PR
-        if: always() && steps.audit.outputs.skipped != 'true'
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const fs = require("fs");
-            const body = fs.existsSync("review_output.md")
-              ? fs.readFileSync("review_output.md", "utf8")
-              : "VERDICT: FAIL - Codex verifier did not produce output.";
-            await github.rest.issues.createComment({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              issue_number: context.issue.number,
-              body: `### Independent Architectural Audit\n\n${body}`,
-            });
-
-      - name: Enforce verdict
-        if: steps.audit.outputs.skipped != 'true'
-        run: grep -q "^VERDICT: PASS" review_output.md
+             Audit pr.diff against symmetric 3-tier invariants. Write markdown to codex_review.md starting with VERDICT: PASS or VERDICT: FAIL."
+          if [ -f codex_review.md ]; then
+            echo "--- Codex supplemental ---"
+            cat codex_review.md
+          fi

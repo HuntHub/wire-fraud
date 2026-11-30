@@ -1,0 +1,12 @@
+* @HuntHub
+
+# Topology owners — writer agents must not self-merge without review
+/.github/ @HuntHub
+/AGENTS.md @HuntHub
+/FEATURE_MAP.md @HuntHub
+/frontend/src/platform/ @HuntHub
+/backend/src/main/java/com/wireapproval/platform/ @HuntHub
+/frontend/src/shared/ @HuntHub
+/backend/src/main/java/com/wireapproval/shared/ @HuntHub
+/infra/*.tf @HuntHub
+/scripts/ @HuntHub

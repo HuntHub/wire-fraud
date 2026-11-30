@@ -111,4 +111,15 @@ class ArchitectureBoundariesTest {
                 .should().notHaveName("taskToken")
                 .check(PRODUCTION_CLASSES);
     }
+
+    @Test
+    void featurePackagesNeverDependOnAwsSdkExceptWorkersAndSliceConfig() {
+        noClasses()
+                .that().resideInAPackage("com.wireapproval.features..")
+                .and().resideOutsideOfPackage("..worker..")
+                .and().haveSimpleNameNotEndingWith("Config")
+                .should().dependOnClassesThat()
+                .resideInAnyPackage("software.amazon.awssdk..", "com.amazonaws..")
+                .check(PRODUCTION_CLASSES);
+    }
 }

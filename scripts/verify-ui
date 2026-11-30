@@ -4,6 +4,26 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
+SCENARIO="happy"
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --scenario)
+      SCENARIO="$2"
+      shift 2
+      ;;
+    --scenario=*)
+      SCENARIO="${1#*=}"
+      shift
+      ;;
+    *)
+      echo "Unknown arg: $1 (supported: --scenario happy|dual|sod|reject|all)" >&2
+      exit 1
+      ;;
+  esac
+done
+
+SCENARIO="${VERIFY_SCENARIO:-$SCENARIO}"
+
 resolve_java_21() {
   if java -version 2>&1 | grep -q '"21\.'; then
     return
@@ -23,7 +43,7 @@ resolve_java_21() {
 
 resolve_java_21
 
-ARTIFACT_DIR="$ROOT/.artifacts/ui-$(date +%s)"
+ARTIFACT_DIR="$ROOT/.artifacts/ui-$(date +%s)-${SCENARIO}"
 mkdir -p "$ARTIFACT_DIR"
 
 API_PORT="${API_PORT:-18080}"
@@ -69,13 +89,16 @@ if [[ "$READY" -ne 1 ]]; then
   exit 1
 fi
 
-(
-  cd frontend
-  ARTIFACT_DIR="$ARTIFACT_DIR" WEB_URL="http://127.0.0.1:$WEB_PORT" node --input-type=module << 'EOF'
+run_playwright() {
+  local scenario="$1"
+  (
+    cd frontend
+    ARTIFACT_DIR="$ARTIFACT_DIR" WEB_URL="http://127.0.0.1:$WEB_PORT" SCENARIO="$scenario" node --input-type=module << 'EOF'
 import { chromium } from "playwright";
 
 const artifactDir = process.env.ARTIFACT_DIR;
 const webUrl = process.env.WEB_URL;
+const scenario = process.env.SCENARIO;
 
 const browser = await chromium.launch();
 const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -89,24 +112,108 @@ page.on("console", (msg) => {
   }
 });
 
-// Verify FeatureSlot URL flag parsing (?flags=submit_v2 falls back cleanly when v2 is absent)
-await page.goto(`${webUrl}/?flags=submit_v2`, { waitUntil: "networkidle" });
-await page.locator("#vendor option", { hasText: "Acme Capital LP" }).waitFor({ state: "attached" });
+async function submitWire(amount) {
+  await page.goto(webUrl, { waitUntil: "networkidle" });
+  await page.getByRole("radio", { name: /alice.*SUBMITTER/i }).click();
+  await page.locator("#vendor option", { hasText: "Acme Capital LP" }).waitFor({ state: "attached" });
+  await page.fill("#amount", amount);
+  await page.getByRole("button", { name: "Submit wire" }).click();
+  await page.getByText("Wire accepted").waitFor();
+}
 
-await page.fill("#amount", "10000.00");
-await page.getByRole("button", { name: "Submit wire" }).click();
-await page.getByText("Wire accepted").waitFor();
-await page.screenshot({ path: `${artifactDir}/01-submitted.png`, fullPage: true });
+async function openDossierFromSubmit() {
+  await page.getByRole("button", { name: /Open the dossier|Open dossier/i }).click();
+  await page.getByText("AUTHORIZATION SLIP", { exact: false }).waitFor({ timeout: 15000 }).catch(async () => {
+    await page.getByRole("button", { name: "Dossier", exact: true }).click();
+  });
+}
 
-await page.getByRole("button", { name: "Open the dossier" }).click();
-await page.getByRole("radio", { name: /carol.*FINANCE_MANAGER/i }).click();
-await page.getByRole("button", { name: "Sign this gate" }).click();
-await page.fill("#decision-notes", "Invoice verified against PO");
-await page.getByRole("button", { name: "Approve" }).click();
+async function signVisibleGate(notes) {
+  await page.getByRole("button", { name: /Sign this gate/i }).first().click();
+  const notesBox = page.locator("#decision-notes");
+  if (await notesBox.count()) {
+    await notesBox.fill(notes);
+  } else {
+    await page.getByPlaceholder(/Verified|notes|Spoke/i).fill(notes);
+  }
+  await page.getByRole("button", { name: /Approve/i }).click();
+}
 
-await page.getByText("APPROVED FOR RELEASE", { exact: true }).waitFor();
-await page.getByText("SHA-256 HASH CHAIN VERIFIED", { exact: true }).waitFor();
-await page.screenshot({ path: `${artifactDir}/02-dossier-released.png`, fullPage: true });
+if (scenario === "happy" || scenario === "all") {
+  await submitWire("10000.00");
+  await page.screenshot({ path: `${artifactDir}/01-submitted.png`, fullPage: true });
+
+  await page.getByRole("button", { name: "Queue", exact: true }).click();
+  await page.getByText("Open Wire Exposure").waitFor();
+  await page.screenshot({ path: `${artifactDir}/02-queue.png`, fullPage: true });
+
+  await page.getByRole("radio", { name: /carol.*FINANCE_MANAGER/i }).click();
+  await page.getByRole("tab", { name: "Needs My Signature" }).click();
+  await page.getByRole("button", { name: /Quick-sign APPROVAL SLOT_1/i }).click();
+  await page.getByPlaceholder("Verified invoice & PO match").fill("Approved from triage desk");
+  await page.getByRole("button", { name: "Approve gate" }).click();
+  await page.getByRole("tab", { name: "Closed / Released" }).click();
+  await page.getByRole("button", { name: "Full dossier" }).click();
+  await page.getByText("APPROVED FOR RELEASE", { exact: true }).waitFor();
+  await page.getByText("SHA-256 HASH CHAIN VERIFIED", { exact: true }).waitFor();
+  await page.screenshot({ path: `${artifactDir}/03-dossier-released.png`, fullPage: true });
+}
+
+if (scenario === "sod" || scenario === "all") {
+  await submitWire("10000.00");
+  await openDossierFromSubmit();
+  await page.getByRole("radio", { name: /alice.*SUBMITTER/i }).click();
+  const signButton = page.getByRole("button", { name: /Sign this gate/i });
+  if (await signButton.count()) {
+    await signButton.first().click();
+    await page.locator("#decision-notes").fill("Self-approve attempt");
+    await page.getByRole("button", { name: /Approve/i }).click();
+    await page.getByRole("alert").waitFor({ timeout: 10000 });
+  } else {
+    await page.getByText(/cannot|segregation|own wire|not eligible/i).first().waitFor({ timeout: 10000 });
+  }
+  await page.screenshot({ path: `${artifactDir}/10-sod-denied.png`, fullPage: true });
+}
+
+if (scenario === "dual" || scenario === "all") {
+  await submitWire("150000.00");
+  await page.screenshot({ path: `${artifactDir}/20-dual-submitted.png`, fullPage: true });
+  await openDossierFromSubmit();
+
+  await page.getByRole("radio", { name: /bob.*CALLBACK/i }).click();
+  await page.waitForTimeout(1500);
+  await signVisibleGate("Spoke with Jordan Hale on file");
+  await page.screenshot({ path: `${artifactDir}/21-callback-done.png`, fullPage: true });
+
+  await page.getByRole("radio", { name: /dave.*CONTROLLER/i }).click();
+  await page.waitForTimeout(1500);
+  await signVisibleGate("Controller approved parallel slot");
+  await page.screenshot({ path: `${artifactDir}/22-slot1-done.png`, fullPage: true });
+
+  await page.getByRole("radio", { name: /eve.*VP_FINANCE/i }).click();
+  await page.waitForTimeout(1500);
+  await signVisibleGate("VP Finance approved parallel slot");
+  await page.getByText("APPROVED FOR RELEASE", { exact: true }).waitFor({ timeout: 20000 });
+  await page.getByText("SHA-256 HASH CHAIN VERIFIED", { exact: true }).waitFor();
+  await page.screenshot({ path: `${artifactDir}/23-dual-released.png`, fullPage: true });
+}
+
+if (scenario === "reject" || scenario === "all") {
+  await submitWire("10000.00");
+  await openDossierFromSubmit();
+  await page.getByRole("radio", { name: /carol.*FINANCE_MANAGER/i }).click();
+  await page.waitForTimeout(1000);
+  await page.getByRole("button", { name: /Sign this gate/i }).first().click();
+  await page.locator("#decision-notes").fill("Invoice mismatch — rejecting");
+  await page.getByRole("button", { name: /Reject/i }).click();
+  await page.getByText(/REJECTED/i).first().waitFor({ timeout: 15000 });
+  await page.screenshot({ path: `${artifactDir}/30-rejected.png`, fullPage: true });
+}
+
+const html = await page.content();
+if (html.includes("taskToken")) {
+  errors.push("taskToken leaked into page HTML");
+}
 
 await context.close();
 await browser.close();
@@ -116,6 +223,15 @@ if (errors.length > 0) {
   process.exit(1);
 }
 
-console.log(`Empirical UI verification passed with 0 runtime errors. Artifacts: ${artifactDir}`);
+console.log(`Empirical UI verification (${scenario}) passed. Artifacts: ${artifactDir}`);
 EOF
-)
+  )
+}
+
+if [[ "$SCENARIO" == "all" ]]; then
+  for s in happy sod dual reject; do
+    run_playwright "$s"
+  done
+else
+  run_playwright "$SCENARIO"
+fi

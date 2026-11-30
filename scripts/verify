@@ -33,9 +33,7 @@ mvn -B -f backend/pom.xml test
 echo "=== 3. Verifying Infrastructure (Recursive Terraform Format & Module Schema) ==="
 if command -v terraform >/dev/null 2>&1; then
   terraform -chdir=infra fmt -check -recursive
-  if [[ ! -d infra/.terraform/modules ]]; then
-    terraform -chdir=infra init -backend=false -input=false >/dev/null
-  fi
+  terraform -chdir=infra init -backend=false -input=false >/dev/null
   terraform -chdir=infra validate
 else
   echo "Skipping Terraform checks (terraform CLI not installed)."

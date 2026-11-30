@@ -1,29 +1,35 @@
 ---
 name: new-feature-version
-description: Evolve an existing wire-approval slice (submit, queue, dossier, transfers, or vendors) into an isolated v(N+1) implementation across frontend, backend, and/or infra without mutating in-flight vN behavior.
+description: Evolve an existing wire-approval slice (submit, queue, dossier, transfers, or vendors) or add a new slice at v(N+1) across frontend, backend, and/or infra with zero edits to platform/ or shared/.
 ---
 
 # Skill: Create New Feature Version (`vN` -> `v(N+1)`)
 
-Never mutate an active `v1` slice in place for major UX, API contract, risk-model, or Step Functions ASL workflow changes. Clone and evolve `v2` side-by-side:
+Never mutate an active `vN` slice in place for major UX, API contract, risk-model, or Step Functions ASL changes, and **do not edit `platform/` or `shared/`** unless introducing a genuinely cross-cutting primitive.
 
-## 1. Frontend Slice (`frontend/src/features/<slice>/v2/`)
-1. Copy `frontend/src/features/<slice>/v1/` to `frontend/src/features/<slice>/v2/` (if the UI contract or view changes).
-2. Implement `v2` inside `v2/` with **zero imports from `v1/`** (enforced by `.dependency-cruiser.cjs`).
-3. Register `v2` in `frontend/src/platform/shell/App.tsx` via `<FeatureSlot flag="<slice>_v2" v1={<...V1 />} v2={<...V2 />} />`.
-4. Verify in Playwright using `http://127.0.0.1:15173/?flags=<slice>_v2`.
+## 1. Frontend Slice (`frontend/src/features/<slice>/v<N+1>/`) — Zero Platform Edits
+1. Copy `frontend/src/features/<slice>/v<N>/` to `frontend/src/features/<slice>/v<N+1>/` (or create `frontend/src/features/<new-slice>/v1/index.tsx` exporting `default ComponentType<DeskSlotProps>`).
+2. Implement `v<N+1>` inside `v<N+1>/` with **zero imports from `v1..vN`** and **zero cross-feature imports** (enforced by `.dependency-cruiser.cjs`).
+3. **Do NOT touch `FeatureSlot.tsx`, `DeskShell.tsx`, `slotTypes.ts`, or `FlagContext.tsx`:**
+   - `FeatureSlot.tsx` auto-discovers `../../features/*/*/index.tsx` via `import.meta.glob`, sorts `v1..vK` numerically, keeps the lowest version on disk as default, and activates the highest `v<K>` matching `?flags=<slice>_v<K>`.
+   - `DeskShell.tsx` automatically renders a `SLOT <slice>` switcher pill whenever `> 1` version exists on disk, and adds a nav tab for any brand-new `<slice>`.
+4. Verify in Playwright using `http://127.0.0.1:15173/?flags=<slice>_v<N+1>`.
 
-## 2. Backend Slice (`backend/src/main/java/com/wireapproval/features/<slice>/v2/`)
-1. Copy `features/<slice>/v1/` to `features/<slice>/v2/` and update package declarations to `com.wireapproval.features.<slice>.v2`.
-2. Expose controllers under `@RequestMapping("/api/v2/<slice>")` and wire any state machine bean to `STATE_MACHINE_ARN_V2`.
-3. Never import `com.wireapproval.features.<slice>.v1..` (enforced by `ArchitectureBoundariesTest`). Shared domain records stay in `com.wireapproval.shared.domain`.
-4. Mirror corresponding tests in `backend/src/test/java/com/wireapproval/features/<slice>/v2/`.
+## 2. Backend Slice (`backend/src/main/java/com/wireapproval/features/<slice>/v<N+1>/`) — Zero Platform Edits
+1. Copy `features/<slice>/v<N>/` to `features/<slice>/v<N+1>/` and update `.v<N>` package declarations to `.v<N+1>`.
+2. Update `@RequestMapping("/api/v<N+1>/<slice>")` on the slice controller.
+3. **Do NOT touch `com.wireapproval.platform..` or rename slice classes/beans:**
+   - `WireApprovalApplication` uses `FullyQualifiedAnnotationBeanNameGenerator`, so identical class names across `v1..vN` never collide.
+   - `TransfersSliceConfig` auto-detects its `.v<N+1>` package segment via `VersionedGatewaySelector` and resolves `WireApprovalStateMachine-v<N+1>` via `StepFunctionsArnResolver`.
+   - `PlatformConfig` routes `VendorDirectoryGateway` to the highest `vendors.v<K>` implementation automatically.
+4. Mirror tests under `backend/src/test/java/com/wireapproval/features/<slice>/v<N+1>/`.
 
-## 3. Infrastructure Module (`infra/modules/<slice>/v2/`)
-1. Copy `infra/modules/<slice>/v1/` to `infra/modules/<slice>/v2/`.
-2. Instantiate `module "<slice>_v2"` in `infra/main.tf` with `version_tag = "v2"` and `name_suffix = "-v2"` alongside `module "<slice>_v1"`, and pass `STATE_MACHINE_ARN_V2` to `aws_lambda_function.api` in `infra/api_gateway.tf`.
-3. Keep `module "<slice>_v1"` deployed so paused 24-hour `waitForTaskToken` executions on `WireApprovalStateMachine` complete cleanly.
+## 3. Infrastructure Module (`infra/modules/<slice>/v<N+1>/`) — Zero Platform Edits
+1. Copy `infra/modules/<slice>/v<N>/` to `infra/modules/<slice>/v<N+1>/`.
+2. **Required:** Append `module "<slice>_v<N+1>"` in `infra/main.tf` with `version_tag = "v<N+1>"` and `name_suffix = "-v<N+1>"`. Auto-discovery does **not** exist for Terraform modules — forgetting this block leaves the new ASL/Lambda unpublished.
+3. **Do NOT touch `dynamodb.tf`, `s3.tf`, `archiver.tf`, or `api_gateway.tf`**—`api_gateway.tf` already scopes IAM and `STATE_MACHINE_ARN_PREFIX` across `WireApprovalStateMachine*`.
+4. Confirm `./scripts/verify-feature <slice>/v<N+1>` includes a Terraform validate of the new module path.
 
 ## 4. Document & Verify
-1. Update `FEATURE_MAP.md` with the new `v2` slice row and flag name.
-2. Run `./scripts/verify-feature <slice>/v2`, `./scripts/verify`, and `./scripts/verify-ui`.
+1. Update `FEATURE_MAP.md` with the new `v<N+1>` slice version and flag name (`<slice>_v<N+1>`).
+2. Run `./scripts/verify-feature <slice>/v<N+1>`, `./scripts/verify`, and `./scripts/verify-ui`.

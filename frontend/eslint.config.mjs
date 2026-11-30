@@ -29,6 +29,14 @@ export default [
   {
     files: ["src/features/**/*.{ts,tsx}", "src/shared/**/*.{ts,tsx}"],
     rules: {
+      "no-restricted-globals": [
+        "error",
+        {
+          name: "fetch",
+          message:
+            "Raw fetch is banned in src/features/ and src/shared/. Route HTTP through src/platform/api/httpClient.ts from the slice api.ts.",
+        },
+      ],
       "no-restricted-syntax": [
         "error",
         {
@@ -55,6 +63,11 @@ export default [
           selector: "CallExpression[callee.name='useFeatureFlag']",
           message:
             "Inline feature flags are banned inside src/features/ and src/shared/. Gate versions exclusively in src/platform/shell/FeatureSlot.tsx.",
+        },
+        {
+          selector: "CallExpression[callee.object.name='window'][callee.property.name='fetch']",
+          message:
+            "window.fetch is banned in src/features/ and src/shared/. Use src/platform/api/httpClient.ts from the slice api.ts.",
         },
       ],
     },

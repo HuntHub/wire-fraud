@@ -1,5 +1,5 @@
-export type FeatureName = "submit" | "queue" | "dossier";
-export type VersionKey = "v1" | "v2";
+export type FeatureName = string;
+export type VersionKey = `v${number}`;
 
 export type DeskSlotProps = {
   selectedTransferId: string | null;

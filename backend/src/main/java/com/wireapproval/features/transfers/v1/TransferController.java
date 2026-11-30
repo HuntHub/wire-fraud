@@ -22,8 +22,8 @@ public class TransferController {
     private final TransferWorkflowService workflow;
     private final RequestIdentityResolver identity;
 
-    public TransferController(TransferWorkflowService workflow, RequestIdentityResolver identity) {
-        this.workflow = workflow;
+    public TransferController(TransfersSliceConfig sliceConfig, RequestIdentityResolver identity) {
+        this.workflow = sliceConfig.workflow();
         this.identity = identity;
     }
 

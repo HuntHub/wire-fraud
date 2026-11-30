@@ -5,7 +5,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wireapproval.platform.runtime.WireApprovalApplication;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
@@ -33,8 +32,7 @@ class TransfersV1IntegrationTest {
     private ObjectMapper objectMapper;
 
     @Autowired
-    @Qualifier("transfersV1StepFunctionsGateway")
-    private LocalStepFunctionsGateway stepFunctionsGateway;
+    private TransfersSliceConfig sliceConfig;
 
     @Test
     void localProfileRunsCallbackAndParallelApprovalWithVerifiedHashChain() throws Exception {
@@ -79,7 +77,7 @@ class TransfersV1IntegrationTest {
                 .andReturn().getResponse().getContentAsString();
         assertEquals(transferId, objectMapper.readTree(duplicateBody).get("transferId").asText());
 
-        stepFunctionsGateway.awaitIdle();
+        sliceConfig.awaitLocalWorkflowIdle();
 
         mockMvc.perform(post("/api/v1/transfers/{id}/gates/CALLBACK/PRIMARY/decision", transferId)
                         .contentType(MediaType.APPLICATION_JSON)

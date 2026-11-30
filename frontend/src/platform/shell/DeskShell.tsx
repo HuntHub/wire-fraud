@@ -1,9 +1,26 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { PERSONAS } from "../../shared/domain/types";
 import { usePersona } from "../auth/PersonaContext";
-import { FeatureSlot } from "./FeatureSlot";
-import type { FeatureName } from "./slotTypes";
+import { useActiveFlags, useFeatureVersionSelector } from "../flags/FlagContext";
+import {
+  FeatureSlot,
+  listRegisteredFeatures,
+  resolveFeatureVersion,
+} from "./FeatureSlot";
+import type { FeatureName, VersionKey } from "./slotTypes";
+
+const CORE_NAV_ORDER: ReadonlyArray<{ id: FeatureName; label: string }> = [
+  { id: "submit", label: "Submit" },
+  { id: "queue", label: "Queue" },
+  { id: "dossier", label: "Dossier" },
+];
+
+function formatFeatureLabel(feature: string): string {
+  return feature
+    .replace(/[-_]+/g, " ")
+    .replace(/\b\w/g, (char) => char.toUpperCase());
+}
 
 function nyClock(now: Date): string {
   return new Intl.DateTimeFormat("en-US", {
@@ -17,6 +34,26 @@ function nyClock(now: Date): string {
 
 export function DeskShell() {
   const { persona, setPersona } = usePersona();
+  const activeFlags = useActiveFlags();
+  const selectVersionFlag = useFeatureVersionSelector();
+  const registeredFeatures = useMemo(() => listRegisteredFeatures(), []);
+
+  const navItems = useMemo(() => {
+    const registeredIds = new Set(registeredFeatures.map((entry) => entry.feature));
+    const core = CORE_NAV_ORDER.filter((item) => registeredIds.has(item.id));
+    const coreIds = new Set(core.map((item) => item.id));
+    const extras = registeredFeatures
+      .filter((entry) => !coreIds.has(entry.feature))
+      .sort((left, right) => left.feature.localeCompare(right.feature))
+      .map((entry) => ({ id: entry.feature, label: formatFeatureLabel(entry.feature) }));
+    return [...core, ...extras];
+  }, [registeredFeatures]);
+
+  const multiVersionSlots = useMemo(
+    () => registeredFeatures.filter((entry) => entry.versions.length > 1),
+    [registeredFeatures],
+  );
+
   const [view, setView] = useState<FeatureName>("submit");
   const [selectedTransferId, setSelectedTransferId] = useState<string | null>(null);
 
@@ -31,6 +68,14 @@ export function DeskShell() {
     setView("dossier");
   }
 
+  function cycleSlotVersion(feature: FeatureName, versions: ReadonlyArray<VersionKey>) {
+    const current = resolveFeatureVersion(feature, versions, activeFlags) ?? versions[0];
+    const nextIndex = (versions.indexOf(current) + 1) % versions.length;
+    const nextVersion = versions[nextIndex];
+    const flagKey = nextIndex === 0 ? null : `${feature}_${nextVersion}`;
+    selectVersionFlag(feature, flagKey);
+  }
+
   return (
     <div className="min-h-screen text-ink">
       <header className="bg-deep text-[#D5E4F2]">
@@ -38,9 +83,33 @@ export function DeskShell() {
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <p className="font-mono text-[11px] tracking-[0.28em] text-[#8FB4D4]">WIRE DESK</p>
-              <h1 className="text-2xl font-semibold tracking-tight text-white">Nothing moves on one signature.</h1>
+              <h1 className="text-2xl font-semibold tracking-tight text-white">
+                Nothing moves on one signature.
+              </h1>
             </div>
-            <p className="font-mono text-xs text-[#D5E4F2]">New York {clock}</p>
+            <div className="flex flex-wrap items-center gap-2.5">
+              {multiVersionSlots.map(({ feature, versions }) => {
+                const activeVersion =
+                  resolveFeatureVersion(feature, versions, activeFlags) ?? versions[0];
+                const isExperimental = activeVersion !== versions[0];
+                return (
+                  <button
+                    key={feature}
+                    type="button"
+                    onClick={() => cycleSlotVersion(feature, versions)}
+                    aria-label={`Switch ${feature} slice version`}
+                    className={`rounded-sm border px-2.5 py-1 font-mono text-[11px] tracking-wider ${
+                      isExperimental
+                        ? "border-[#F4C56D] bg-[#1C4E7D] text-[#F4C56D]"
+                        : "border-[#35597A] bg-transparent text-[#A9C6DE]"
+                    }`}
+                  >
+                    SLOT {feature}: {activeVersion} ({versions.join("/")})
+                  </button>
+                );
+              })}
+              <p className="font-mono text-xs text-[#D5E4F2]">New York {clock}</p>
+            </div>
           </div>
           <div className="flex gap-2 overflow-x-auto pb-1" role="radiogroup" aria-label="Operator">
             {PERSONAS.map((candidate) => {
@@ -53,7 +122,9 @@ export function DeskShell() {
                   aria-checked={active}
                   onClick={() => setPersona(candidate)}
                   className={`min-w-[11rem] rounded-sm border px-3 py-2 text-left ${
-                    active ? "border-[#F4C56D] bg-[#1C4E7D] text-white" : "border-[#35597A] bg-transparent text-[#D5E4F2]"
+                    active
+                      ? "border-[#F4C56D] bg-[#1C4E7D] text-white"
+                      : "border-[#35597A] bg-transparent text-[#D5E4F2]"
                   }`}
                 >
                   <span className="block font-mono text-[11px] tracking-wider">
@@ -70,23 +141,20 @@ export function DeskShell() {
 
       <div className="mx-auto max-w-6xl px-4 py-5 md:px-6">
         <p className="max-w-3xl text-sm leading-6 text-[#314556]">
-          A wire stays here until someone other than the sender signs. High-risk wires wait for a phone call to the number already on file.
+          A wire stays here until someone other than the sender signs. High-risk wires wait for a
+          phone call to the number already on file.
         </p>
-        <nav className="mt-5 flex gap-2" aria-label="Desk views">
-          {(
-            [
-              ["submit", "Submit"],
-              ["queue", "Queue"],
-              ["dossier", "Dossier"],
-            ] as const
-          ).map(([id, label]) => (
+        <nav className="mt-5 flex flex-wrap gap-2" aria-label="Desk views">
+          {navItems.map(({ id, label }) => (
             <button
               key={id}
               type="button"
               disabled={id === "dossier" && !selectedTransferId}
               onClick={() => setView(id)}
               className={`rounded-sm px-3 py-2 text-sm font-semibold ${
-                view === id ? "bg-fed text-white" : "bg-card text-ink ring-1 ring-line disabled:text-[#8AA0B2]"
+                view === id
+                  ? "bg-fed text-white"
+                  : "bg-card text-ink ring-1 ring-line disabled:text-[#8AA0B2]"
               }`}
             >
               {label}

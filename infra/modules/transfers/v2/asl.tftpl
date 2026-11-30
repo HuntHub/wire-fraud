@@ -1,0 +1,295 @@
+{
+  "StartAt": "ValidateAndScoreRisk",
+  "States": {
+    "ValidateAndScoreRisk": {
+      "Type": "Task",
+      "Resource": "${score_alias_arn}",
+      "Next": "EvaluateCallbackRequirement",
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "ResultPath": "$.error",
+          "Next": "QuarantineTransfer"
+        }
+      ]
+    },
+    "EvaluateCallbackRequirement": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.requiresCallback",
+          "BooleanEquals": true,
+          "Next": "WaitForCallbackVerification"
+        }
+      ],
+      "Default": "RouteApprovalTier"
+    },
+    "WaitForCallbackVerification": {
+      "Type": "Task",
+      "Resource": "arn:${partition}:states:::lambda:invoke.waitForTaskToken",
+      "TimeoutSeconds": 3600,
+      "Parameters": {
+        "FunctionName": "${gate_alias_arn}",
+        "Payload": {
+          "transferId.$": "$.transferId",
+          "gateType": "CALLBACK",
+          "slot": "PRIMARY",
+          "requiredRole": "CALLBACK_OFFICER",
+          "taskToken.$": "$$.Task.Token"
+        }
+      },
+      "Next": "RouteApprovalTier",
+      "Catch": [
+        {
+          "ErrorEquals": ["States.TaskFailed", "States.Timeout", "REJECTED_BY_APPROVER"],
+          "ResultPath": "$.error",
+          "Next": "HandleRejectionOrTimeout"
+        },
+        {
+          "ErrorEquals": ["States.ALL"],
+          "ResultPath": "$.error",
+          "Next": "QuarantineTransfer"
+        }
+      ]
+    },
+    "RouteApprovalTier": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.approvalTier",
+          "StringEquals": "SINGLE",
+          "Next": "SingleApproverGate"
+        },
+        {
+          "Variable": "$.approvalTier",
+          "StringEquals": "DUAL_SEQUENTIAL",
+          "Next": "SequentialApproverStep1"
+        },
+        {
+          "Variable": "$.approvalTier",
+          "StringEquals": "DUAL_PARALLEL",
+          "Next": "ParallelDualApproval"
+        }
+      ],
+      "Default": "UnknownApprovalTier"
+    },
+    "SingleApproverGate": {
+      "Type": "Task",
+      "Resource": "arn:${partition}:states:::lambda:invoke.waitForTaskToken",
+      "TimeoutSeconds": 3600,
+      "Parameters": {
+        "FunctionName": "${gate_alias_arn}",
+        "Payload": {
+          "transferId.$": "$.transferId",
+          "gateType": "APPROVAL",
+          "slot": "SLOT_1",
+          "requiredRole": "FINANCE_MANAGER",
+          "taskToken.$": "$$.Task.Token"
+        }
+      },
+      "Next": "FinalizeAndRelease",
+      "Catch": [
+        {
+          "ErrorEquals": ["States.TaskFailed", "States.Timeout", "REJECTED_BY_APPROVER"],
+          "ResultPath": "$.error",
+          "Next": "HandleRejectionOrTimeout"
+        },
+        {
+          "ErrorEquals": ["States.ALL"],
+          "ResultPath": "$.error",
+          "Next": "QuarantineTransfer"
+        }
+      ]
+    },
+    "SequentialApproverStep1": {
+      "Type": "Task",
+      "Resource": "arn:${partition}:states:::lambda:invoke.waitForTaskToken",
+      "TimeoutSeconds": 3600,
+      "Parameters": {
+        "FunctionName": "${gate_alias_arn}",
+        "Payload": {
+          "transferId.$": "$.transferId",
+          "gateType": "APPROVAL",
+          "slot": "SLOT_1",
+          "requiredRole": "FINANCE_MANAGER",
+          "taskToken.$": "$$.Task.Token"
+        }
+      },
+      "Next": "SequentialApproverStep2",
+      "Catch": [
+        {
+          "ErrorEquals": ["States.TaskFailed", "States.Timeout", "REJECTED_BY_APPROVER"],
+          "ResultPath": "$.error",
+          "Next": "HandleRejectionOrTimeout"
+        },
+        {
+          "ErrorEquals": ["States.ALL"],
+          "ResultPath": "$.error",
+          "Next": "QuarantineTransfer"
+        }
+      ]
+    },
+    "SequentialApproverStep2": {
+      "Type": "Task",
+      "Resource": "arn:${partition}:states:::lambda:invoke.waitForTaskToken",
+      "TimeoutSeconds": 3600,
+      "Parameters": {
+        "FunctionName": "${gate_alias_arn}",
+        "Payload": {
+          "transferId.$": "$.transferId",
+          "gateType": "APPROVAL",
+          "slot": "SLOT_2",
+          "requiredRole": "CONTROLLER",
+          "taskToken.$": "$$.Task.Token"
+        }
+      },
+      "Next": "FinalizeAndRelease",
+      "Catch": [
+        {
+          "ErrorEquals": ["States.TaskFailed", "States.Timeout", "REJECTED_BY_APPROVER"],
+          "ResultPath": "$.error",
+          "Next": "HandleRejectionOrTimeout"
+        },
+        {
+          "ErrorEquals": ["States.ALL"],
+          "ResultPath": "$.error",
+          "Next": "QuarantineTransfer"
+        }
+      ]
+    },
+    "ParallelDualApproval": {
+      "Type": "Parallel",
+      "ResultPath": "$",
+      "Next": "FlattenParallelResult",
+      "Branches": [
+        {
+          "StartAt": "ParallelControllerGate",
+          "States": {
+            "ParallelControllerGate": {
+              "Type": "Task",
+              "Resource": "arn:${partition}:states:::lambda:invoke.waitForTaskToken",
+              "TimeoutSeconds": 3600,
+              "Parameters": {
+                "FunctionName": "${gate_alias_arn}",
+                "Payload": {
+                  "transferId.$": "$.transferId",
+                  "gateType": "APPROVAL",
+                  "slot": "SLOT_1",
+                  "requiredRole": "CONTROLLER",
+                  "taskToken.$": "$$.Task.Token"
+                }
+              },
+              "End": true
+            }
+          }
+        },
+        {
+          "StartAt": "ParallelVpFinanceGate",
+          "States": {
+            "ParallelVpFinanceGate": {
+              "Type": "Task",
+              "Resource": "arn:${partition}:states:::lambda:invoke.waitForTaskToken",
+              "TimeoutSeconds": 3600,
+              "Parameters": {
+                "FunctionName": "${gate_alias_arn}",
+                "Payload": {
+                  "transferId.$": "$.transferId",
+                  "gateType": "APPROVAL",
+                  "slot": "SLOT_2",
+                  "requiredRole": "VP_FINANCE",
+                  "taskToken.$": "$$.Task.Token"
+                }
+              },
+              "End": true
+            }
+          }
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": ["States.TaskFailed", "States.Timeout", "REJECTED_BY_APPROVER"],
+          "ResultPath": "$.error",
+          "Next": "HandleRejectionOrTimeout"
+        },
+        {
+          "ErrorEquals": ["States.ALL"],
+          "ResultPath": "$.error",
+          "Next": "QuarantineTransfer"
+        }
+      ]
+    },
+    "FlattenParallelResult": {
+      "Type": "Pass",
+      "Parameters": {
+        "transferId.$": "$[0].transferId",
+        "requiresCallback.$": "$[0].requiresCallback",
+        "approvalTier.$": "$[0].approvalTier",
+        "riskScore.$": "$[0].riskScore",
+        "riskFlags.$": "$[0].riskFlags"
+      },
+      "Next": "FinalizeAndRelease"
+    },
+    "UnknownApprovalTier": {
+      "Type": "Pass",
+      "Parameters": {
+        "transferId.$": "$.transferId",
+        "error": {
+          "Error": "UnknownApprovalTier",
+          "Cause": "approvalTier was not SINGLE, DUAL_SEQUENTIAL, or DUAL_PARALLEL"
+        }
+      },
+      "Next": "QuarantineTransfer"
+    },
+    "FinalizeAndRelease": {
+      "Type": "Task",
+      "Resource": "${finalize_alias_arn}",
+      "Next": "TransferReleased",
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "ResultPath": "$.error",
+          "Next": "QuarantineTransfer"
+        }
+      ]
+    },
+    "HandleRejectionOrTimeout": {
+      "Type": "Task",
+      "Resource": "${rejection_alias_arn}",
+      "Next": "WorkflowClosed",
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "ResultPath": "$.error",
+          "Next": "QuarantineTransfer"
+        }
+      ]
+    },
+    "QuarantineTransfer": {
+      "Type": "Task",
+      "Resource": "arn:${partition}:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${quarantine_alias_arn}",
+        "Payload.$": "$"
+      },
+      "ResultPath": "$.quarantine",
+      "Next": "ExecutionQuarantined",
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "Next": "ExecutionQuarantined"
+        }
+      ]
+    },
+    "TransferReleased": {
+      "Type": "Succeed"
+    },
+    "WorkflowClosed": {
+      "Type": "Succeed"
+    },
+    "ExecutionQuarantined": {
+      "Type": "Fail",
+      "Error": "ExecutionQuarantined",
+      "Cause": "The wire was quarantined, or the quarantine handler failed. The audit event holds the exact cause when the handler ran."
+    }
+  }
+}

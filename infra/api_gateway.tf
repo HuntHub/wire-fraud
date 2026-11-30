@@ -1,3 +1,7 @@
+locals {
+  state_machine_arn_prefix = "arn:${data.aws_partition.current.partition}:states:${data.aws_region.current.name}:${data.aws_caller_identity.current.account_id}:stateMachine:WireApprovalStateMachine"
+}
+
 resource "aws_iam_role" "api" {
   name_prefix        = "wire-approval-api-"
   assume_role_policy = data.aws_iam_policy_document.lambda_assume.json
@@ -21,7 +25,7 @@ data "aws_iam_policy_document" "api_states" {
       "states:SendTaskFailure",
     ]
     resources = [
-      module.transfers_v1.state_machine_arn,
+      "${local.state_machine_arn_prefix}*",
     ]
   }
 }
@@ -50,9 +54,8 @@ resource "aws_lambda_function" "api" {
 
   environment {
     variables = {
-      TABLE_NAME           = aws_dynamodb_table.wire.name
-      STATE_MACHINE_ARN    = module.transfers_v1.state_machine_arn
-      STATE_MACHINE_ARN_V1 = module.transfers_v1.state_machine_arn
+      TABLE_NAME               = aws_dynamodb_table.wire.name
+      STATE_MACHINE_ARN_PREFIX = local.state_machine_arn_prefix
     }
   }
 }

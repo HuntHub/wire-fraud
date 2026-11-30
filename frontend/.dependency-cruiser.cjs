@@ -47,11 +47,19 @@ module.exports = {
       to: { path: "^src/features/" },
     },
     {
-      name: "features-never-use-raw-fetch",
+      name: "features-route-http-via-slice-api",
       severity: "error",
-      comment: "Feature slices must route HTTP calls through src/platform/api/httpClient.ts.",
+      comment:
+        "Only the slice api.ts may import httpClient. Other feature modules must call the slice api, never platform/api/httpClient or raw fetch.",
       from: { path: "^src/features/([^/]+)/(v[0-9]+)/(?!api\\.ts$)" },
       to: { path: "^src/platform/api/httpClient\\.ts$" },
+    },
+    {
+      name: "features-never-import-aws-sdk",
+      severity: "error",
+      comment: "Browser feature slices must not import AWS SDKs. Use the desk HTTP API.",
+      from: { path: "^src/features/" },
+      to: { path: "@aws-sdk|aws-sdk|@aws-crypto" },
     },
   ],
   options: {

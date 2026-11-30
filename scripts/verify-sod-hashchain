@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+
+resolve_java_21() {
+  if java -version 2>&1 | grep -q '"21\.'; then
+    return
+  fi
+  if command -v brew >/dev/null 2>&1; then
+    local brew_java
+    brew_java="$(brew --prefix openjdk@21 2>/dev/null)/libexec/openjdk.jdk/Contents/Home"
+    if [[ -x "$brew_java/bin/java" ]]; then
+      export JAVA_HOME="$brew_java"
+      export PATH="$JAVA_HOME/bin:$PATH"
+      return
+    fi
+  fi
+  echo "ERROR: Java 21 required" >&2
+  exit 1
+}
+
+resolve_java_21
+
+mvn -B -f backend/pom.xml -Dtest=SegregationOfDutiesTest,WireDomainPropertiesTest,TransfersV1IntegrationTest test
+
+echo "VERDICT: PASS — SoD + hash-chain focused tests green"

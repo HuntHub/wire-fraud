@@ -8,6 +8,7 @@
    - Cross-feature (`features/<a>` -> `features/<b>`) and cross-version (`v2` -> `v1`) imports are mechanically blocked by ArchUnit (`ArchitectureBoundariesTest`) and `dependency-cruiser` (`.dependency-cruiser.cjs`).
    - Inter-feature data needs on the backend go through narrow ACL ports in `platform/integrations/` (e.g., `VendorDirectoryGateway`).
    - Major behavioral rewrites clone `<slice>/v1` into `<slice>/v2` via `.agents/skills/new-feature-version/SKILL.md` rather than mutating `v1` in place while workflows or operators depend on it.
+   - **Zero-Churn Platform Rule:** Adding `v2..vN`, a brand-new feature, or GCing `v1` must NOT edit `platform/` or `shared/`. Frontend slots auto-discover via `import.meta.glob`; backend uses FQCN bean names + `VersionedGatewaySelector` / `StepFunctionsArnResolver`; infra scopes IAM via `STATE_MACHINE_ARN_PREFIX*`.
 
 ## Non-Negotiable Domain & Security Invariants
 - **Segregation of Duties (`SegregationOfDuties`):** The wire submitter can never approve or verify any gate on their own wire. One actor can never resolve two gates on the same wire. The caller's `Role` must match the gate's `requiredRole`.
@@ -19,7 +20,9 @@
 ## Workflow & Verification
 1. Check `FEATURE_MAP.md` before modifying routes, workflow states, or versioned slices.
 2. **Local Parity:** Any change to `WireApprovalRepository`, `StepFunctionsGateway`, or `infra/modules/transfers/v<N>/asl.tftpl` must keep `@Profile("local")` (`InMemoryWireApprovalRepository` and `LocalStepFunctionsGateway`) behaviorally aligned with AWS production adapters.
-3. **Definition of Done:**
+3. **Agent operating system:** Prefer `/poteto-mode` (pstack) for non-trivial delivery. Project rule: `.cursor/rules/agent-delivery.mdc`. Empirical proof skill: `.cursor/skills/verify-wire-desk/SKILL.md`.
+4. **Definition of Done:**
    - `./scripts/verify-feature <slice>/v<N>` for fast slice-level iteration.
    - `./scripts/verify` for full-repo static, unit, ArchUnit, `jqwik` property, and Terraform gates.
-   - `./scripts/verify-ui` when touching `frontend/` or HTTP/workflow behavior.
+   - `./scripts/verify-ui` (or follow `verify-wire-desk`) when touching `frontend/` or HTTP/workflow behavior.
+   - `./scripts/verify-sod-hashchain` when SoD/hash-chain code changes; `./scripts/audit-architecture` on PRs; `./scripts/doctor` before driving a local desk.

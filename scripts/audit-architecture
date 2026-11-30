@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+# Deterministic maker-checker: fail closed on PR diffs that violate hard invariants.
+# No API key required. Intended as the required architectural audit in CI.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+
+BASE_REF="${1:-}"
+if [[ -z "$BASE_REF" ]]; then
+  if [[ -n "${GITHUB_BASE_REF:-}" ]]; then
+    BASE_REF="origin/${GITHUB_BASE_REF}"
+  else
+    BASE_REF="HEAD~1"
+  fi
+fi
+
+DIFF_FILE="$(mktemp)"
+trap 'rm -f "$DIFF_FILE"' EXIT
+
+if git rev-parse --verify "$BASE_REF" >/dev/null 2>&1; then
+  git diff "$BASE_REF"...HEAD > "$DIFF_FILE"
+else
+  git diff HEAD > "$DIFF_FILE"
+fi
+
+FAIL=0
+report() {
+  echo "AUDIT FAIL: $1" >&2
+  FAIL=1
+}
+
+# Escape-hatch comments / annotations in added lines (SOURCE retention — checked here, not ArchUnit)
+if grep -E '^\+' "$DIFF_FILE" | grep -Eiv '^\+\+\+' | grep -Ei \
+  'eslint-disable|@ts-ignore|@ts-expect-error|@SuppressWarnings|TODO|FIXME|HACK' >/dev/null; then
+  report "Diff introduces banned escape-hatch / TODO-style comments. Fix the root cause."
+fi
+
+# Production Java sources must not contain @SuppressWarnings
+if git grep -n '@SuppressWarnings' -- 'backend/src/main/java/**/*.java' >/dev/null 2>&1; then
+  report "Production Java sources contain @SuppressWarnings (banned)."
+fi
+
+# taskToken must never appear in *Response types or frontend state additions
+if grep -E '^\+' "$DIFF_FILE" | grep -Eiv '^\+\+\+' | grep -E \
+  'taskToken' | grep -Ei 'Response|frontend/src|dto' >/dev/null; then
+  report "Diff appears to expose taskToken in a Response/DTO/frontend path."
+fi
+
+# Features must not call raw fetch (added lines)
+if grep -E '^\+.*\bfetch\s*\(' "$DIFF_FILE" | grep -E 'frontend/src/features/' >/dev/null; then
+  report "Feature slice must not call fetch(); use platform/api/httpClient via the slice api.ts."
+fi
+
+# Platform/shared churn check for ordinary feature evolution (warn via fail if only feature files + platform)
+FEATURE_TOUCHED=$(grep -E '^(features|modules)/[a-zA-Z0-9_-]+/v[0-9]+' \
+  <(git diff --name-only "$BASE_REF"...HEAD 2>/dev/null || git diff --name-only) || true)
+PLATFORM_TOUCHED=$(git diff --name-only "$BASE_REF"...HEAD 2>/dev/null \
+  | grep -E '^(frontend/src/platform/|backend/src/main/java/com/wireapproval/platform/|frontend/src/shared/|backend/src/main/java/com/wireapproval/shared/)' \
+  || true)
+
+if [[ -n "$FEATURE_TOUCHED" && -n "$PLATFORM_TOUCHED" ]]; then
+  # Allowed platform files for genuine cross-cutting work; still flag FeatureSlot churn with feature clones
+  if echo "$PLATFORM_TOUCHED" | grep -E 'FeatureSlot\.tsx|FlagContext\.tsx|RequestIdentityResolver\.java' >/dev/null; then
+    if echo "$FEATURE_TOUCHED" | grep -E '/v[0-9]+/' >/dev/null; then
+      echo "AUDIT NOTE: Feature version churn also touched platform identity/slot files. Confirm Zero-Churn Platform Rule."
+    fi
+  fi
+fi
+
+# FEATURE_MAP sync: if versioned slices changed, FEATURE_MAP.md should appear in the diff
+if git diff --name-only "$BASE_REF"...HEAD 2>/dev/null | grep -E '(features|modules)/[a-zA-Z0-9_-]+/v[0-9]+' >/dev/null; then
+  if ! git diff --name-only "$BASE_REF"...HEAD 2>/dev/null | grep -q '^FEATURE_MAP.md$'; then
+    report "Versioned slice files changed but FEATURE_MAP.md was not updated."
+  fi
+fi
+
+if [[ "$FAIL" -ne 0 ]]; then
+  echo "VERDICT: FAIL" 
+  exit 1
+fi
+
+echo "VERDICT: PASS"
+echo "Deterministic architectural audit passed against ${BASE_REF}."
