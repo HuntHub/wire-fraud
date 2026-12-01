@@ -7,7 +7,7 @@
 3. **`features/<slice>/v<N>/` (and `infra/modules/<slice>/v<N>/`)**: Self-contained, immutable versioned vertical slices.
    - Cross-feature (`features/<a>` -> `features/<b>`) and cross-version (`v2` -> `v1`) imports are mechanically blocked by ArchUnit (`ArchitectureBoundariesTest`) and `dependency-cruiser` (`.dependency-cruiser.cjs`).
    - Inter-feature data needs on the backend go through narrow ACL ports in `platform/integrations/` (e.g., `VendorDirectoryGateway`).
-   - Major behavioral rewrites clone `<slice>/v1` into `<slice>/v2` via `.agents/skills/new-feature-version/SKILL.md` rather than mutating `v1` in place while workflows or operators depend on it.
+   - Major behavioral rewrites clone the current baseline into `v(N+1)` via `.agents/skills/new-feature-version/SKILL.md`; ordinary fixes edit only that baseline. Never dual-sync two versions in one change (`./scripts/audit-architecture` fails closed). Retire old versions with `.agents/skills/gc-old-version/SKILL.md`.
    - **Zero-Churn Platform Rule:** Adding `v2..vN`, a brand-new feature, or GCing `v1` must NOT edit `platform/` or `shared/`. Frontend slots auto-discover via `import.meta.glob`; backend uses FQCN bean names + `VersionedGatewaySelector` / `StepFunctionsArnResolver`; infra scopes IAM via `STATE_MACHINE_ARN_PREFIX*`.
 
 ## Non-Negotiable Domain & Security Invariants
@@ -25,4 +25,4 @@
    - `./scripts/verify-feature <slice>/v<N>` for fast slice-level iteration.
    - `./scripts/verify` for full-repo static, unit, ArchUnit, `jqwik` property, and Terraform gates.
    - `./scripts/verify-ui` (or follow `verify-wire-desk`) when touching `frontend/` or HTTP/workflow behavior.
-   - `./scripts/verify-sod-hashchain` when SoD/hash-chain code changes; `./scripts/audit-architecture` on PRs; `./scripts/doctor` before driving a local desk.
+   - `./scripts/verify-sod-hashchain` when SoD/hash-chain code changes; `./scripts/audit-architecture` (also via `./scripts/verify`) on PRs — fails if one change edits two versions of the same slice; `./scripts/doctor` before driving a local desk.

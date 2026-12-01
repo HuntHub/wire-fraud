@@ -12,8 +12,9 @@ alwaysApply: true
 
 ## Layered enforcement (hard before soft)
 1. **Topology:** work inside `frontend|backend|infra` → `shared/` | `platform/` | `features/<slice>/v<N>/` (or `infra/modules/<slice>/v<N>/`). Do not edit `platform/` or `shared/` for ordinary `vN` evolution.
-2. **Hard gates (must stay green):** `./scripts/verify-feature <slice>/v<N>`, `./scripts/verify`, and `./scripts/verify-ui` when UI/HTTP/workflow changes. Frontend ESLint + dependency-cruiser and backend ArchUnit/jqwik are mechanical — never add `eslint-disable`, `@ts-ignore`, `@SuppressWarnings`, or `TODO`/`FIXME`/`HACK` to bypass them.
-3. **Soft guidance:** `AGENTS.md`, stack `*/AGENTS.md`, pstack principles/skills. Convert recurring soft corrections into Layer 1–2 checks instead of more prose.
+2. **One current version per change (enforced by `./scripts/audit-architecture`):** Ordinary work edits only the FEATURE_MAP default / on-disk baseline for that slice — do not name `v1`/`v2` in prompts and never dual-sync versions. New major behavior → clone (`new-feature-version`). Retire old → GC (`gc-old-version`). Touching two versions of the same slice in one diff fails the audit.
+3. **Hard gates (must stay green):** `./scripts/verify-feature <slice>/v<N>`, `./scripts/verify`, `./scripts/audit-architecture`, and `./scripts/verify-ui` when UI/HTTP/workflow changes. Frontend ESLint + dependency-cruiser and backend ArchUnit/jqwik are mechanical — never add `eslint-disable`, `@ts-ignore`, `@SuppressWarnings`, or `TODO`/`FIXME`/`HACK` to bypass them.
+4. **Soft guidance:** `AGENTS.md`, stack `*/AGENTS.md`, pstack principles/skills. Convert recurring soft corrections into Layer 1–2 checks instead of more prose.
 
 ## Domain invariants (never regress)
 Segregation of Duties, `RequestIdentityResolver` exclusivity, zero `taskToken` in responses, SHA-256 audit hash chain, and local/AWS parity for repositories and Step Functions ASL.

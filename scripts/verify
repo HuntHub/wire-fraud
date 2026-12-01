@@ -39,4 +39,16 @@ else
   echo "Skipping Terraform checks (terraform CLI not installed)."
 fi
 
+echo "=== 4. Deterministic architecture audit (incl. one-version-per-slice) ==="
+if [[ -n "${AUDIT_BASE_REF:-}" ]]; then
+  AUDIT_BASE="$AUDIT_BASE_REF"
+elif git rev-parse --verify origin/main >/dev/null 2>&1; then
+  AUDIT_BASE="$(git merge-base HEAD origin/main)"
+elif git rev-parse --verify main >/dev/null 2>&1; then
+  AUDIT_BASE="$(git merge-base HEAD main)"
+else
+  AUDIT_BASE="HEAD"
+fi
+./scripts/audit-architecture "$AUDIT_BASE"
+
 echo "All deterministic verification gates passed."
