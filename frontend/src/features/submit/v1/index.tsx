@@ -4,6 +4,7 @@ import { usePersona } from "../../../platform/auth/PersonaContext";
 import type { DeskSlotProps } from "../../../platform/shell/slotTypes";
 import type { Transfer, WireDraft } from "../../../shared/domain/types";
 import { FormField } from "../../../shared/ui/FormField";
+import { SubmitVendorsSkeleton } from "../../../shared/ui/Skeleton";
 import { createTransfer, seedVendors } from "./api";
 import { SubmissionGuide } from "./components/SubmissionGuide";
 
@@ -105,64 +106,72 @@ export default function SubmitWireFeature({ onStageTransfer, onOpenDossier }: De
         }}
       >
         <h2 className="text-lg font-semibold">Submit a wire</h2>
-        <label className="mt-4 block text-sm font-semibold" htmlFor="vendor">
-          Beneficiary
-        </label>
-        <select
-          id="vendor"
-          className="mt-1 w-full rounded-sm border border-line bg-white px-3 py-2"
-          value={vendors.some((vendor) => vendor.vendorId === activeSelection) ? activeSelection : NEW_VENDOR}
-          onChange={(event) => {
-            const value = event.target.value;
-            setSelection(value);
-            if (value === NEW_VENDOR) {
-              setDraft({ ...emptyDraft(), amount: form.amount });
-            } else {
-              const vendor = vendors.find((item) => item.vendorId === value);
-              if (vendor) {
-                setDraft({
-                  vendorId: vendor.vendorId,
-                  vendorName: vendor.legalName,
-                  amount: form.amount,
-                  currency: "USD",
-                  routingNumber: vendor.verifiedRoutingNumber,
-                  accountNumber: vendor.demoAccountNumber,
-                });
-              }
-            }
-          }}
-        >
-          {vendors.map((vendor) => (
-            <option key={vendor.vendorId} value={vendor.vendorId}>
-              {vendor.legalName}
-            </option>
-          ))}
-          <option value={NEW_VENDOR}>New unlisted vendor</option>
-        </select>
+        {vendorsQuery.isPending ? (
+          <div className="mt-4">
+            <SubmitVendorsSkeleton />
+          </div>
+        ) : (
+          <>
+            <label className="mt-4 block text-sm font-semibold" htmlFor="vendor">
+              Beneficiary
+            </label>
+            <select
+              id="vendor"
+              className="mt-1 w-full rounded-sm border border-line bg-white px-3 py-2"
+              value={vendors.some((vendor) => vendor.vendorId === activeSelection) ? activeSelection : NEW_VENDOR}
+              onChange={(event) => {
+                const value = event.target.value;
+                setSelection(value);
+                if (value === NEW_VENDOR) {
+                  setDraft({ ...emptyDraft(), amount: form.amount });
+                } else {
+                  const vendor = vendors.find((item) => item.vendorId === value);
+                  if (vendor) {
+                    setDraft({
+                      vendorId: vendor.vendorId,
+                      vendorName: vendor.legalName,
+                      amount: form.amount,
+                      currency: "USD",
+                      routingNumber: vendor.verifiedRoutingNumber,
+                      accountNumber: vendor.demoAccountNumber,
+                    });
+                  }
+                }
+              }}
+            >
+              {vendors.map((vendor) => (
+                <option key={vendor.vendorId} value={vendor.vendorId}>
+                  {vendor.legalName}
+                </option>
+              ))}
+              <option value={NEW_VENDOR}>New unlisted vendor</option>
+            </select>
 
-        {activeSelection === NEW_VENDOR && (
-          <FormField
-            label="Legal name"
-            value={form.vendorName}
-            onChange={(vendorName) => setDraft({ ...form, vendorId: null, vendorName })}
-          />
-        )}
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <FormField label="Amount" value={form.amount} inputMode="decimal" onChange={(amount) => setDraft({ ...form, amount })} />
-          <FormField label="Currency" value={form.currency} onChange={(currency) => setDraft({ ...form, currency })} />
-          <FormField
-            label="Routing number"
-            value={form.routingNumber}
-            onChange={(routingNumber) => setDraft({ ...form, routingNumber })}
-          />
-          <FormField
-            label="Account number"
-            value={form.accountNumber}
-            onChange={(accountNumber) => setDraft({ ...form, accountNumber })}
-          />
-        </div>
-        {bankEdited && (
-          <p className="mt-3 text-sm text-hold">Edited bank details are scored as a change against the verified profile.</p>
+            {activeSelection === NEW_VENDOR && (
+              <FormField
+                label="Legal name"
+                value={form.vendorName}
+                onChange={(vendorName) => setDraft({ ...form, vendorId: null, vendorName })}
+              />
+            )}
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <FormField label="Amount" value={form.amount} inputMode="decimal" onChange={(amount) => setDraft({ ...form, amount })} />
+              <FormField label="Currency" value={form.currency} onChange={(currency) => setDraft({ ...form, currency })} />
+              <FormField
+                label="Routing number"
+                value={form.routingNumber}
+                onChange={(routingNumber) => setDraft({ ...form, routingNumber })}
+              />
+              <FormField
+                label="Account number"
+                value={form.accountNumber}
+                onChange={(accountNumber) => setDraft({ ...form, accountNumber })}
+              />
+            </div>
+            {bankEdited && (
+              <p className="mt-3 text-sm text-hold">Edited bank details are scored as a change against the verified profile.</p>
+            )}
+          </>
         )}
         <p className="mt-4 font-mono text-xs text-[#4C6578]">Idempotency key {idempotencyKey}</p>
         {activeError && (
@@ -173,14 +182,14 @@ export default function SubmitWireFeature({ onStageTransfer, onOpenDossier }: De
         <div className="mt-4 flex flex-wrap gap-2">
           <button
             type="submit"
-            disabled={submitMutation.isPending}
+            disabled={submitMutation.isPending || vendorsQuery.isPending}
             className="rounded-sm bg-fed px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
           >
             {submitMutation.isPending ? "Sending…" : "Submit wire"}
           </button>
           <button
             type="button"
-            disabled={submitMutation.isPending || !lastDraft || !lastKey}
+            disabled={submitMutation.isPending || vendorsQuery.isPending || !lastDraft || !lastKey}
             className="rounded-sm bg-white px-4 py-2 text-sm font-semibold ring-1 ring-line disabled:text-[#8AA0B2]"
             onClick={() => lastDraft && lastKey && submitMutation.mutate({ nextDraft: lastDraft, key: lastKey, replay: true })}
           >

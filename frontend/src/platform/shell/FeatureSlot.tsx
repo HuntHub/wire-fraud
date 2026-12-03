@@ -1,4 +1,5 @@
 import { lazy, Suspense, type ComponentType, type LazyExoticComponent } from "react";
+import { DeskSliceFallback } from "../../shared/ui/Skeleton";
 import { normalizeFlagKey, useActiveFlags } from "../flags/FlagContext";
 import type { DeskSlotProps, FeatureName, VersionKey } from "./slotTypes";
 
@@ -86,7 +87,7 @@ export function FeatureSlot({
   }
 
   return (
-    <Suspense fallback={<p className="text-sm">Loading desk slice…</p>}>
+    <Suspense fallback={<DeskSliceFallback />}>
       <ActiveFeature
         selectedTransferId={selectedTransferId}
         onStageTransfer={onStageTransfer}

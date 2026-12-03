@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { usePersona } from "../../../platform/auth/PersonaContext";
 import type { DeskSlotProps } from "../../../platform/shell/slotTypes";
 import type { Gate } from "../../../shared/domain/types";
+import { QueueTriageSkeleton } from "../../../shared/ui/Skeleton";
 import { decideGateInline, listTransfers } from "./api";
 import { ExposureSummaryBar, hasActionableGate, isOpenTransfer } from "./components/ExposureSummaryBar";
 import { TriageToolbar, type TriageLane, type TriageSort } from "./components/TriageToolbar";
@@ -87,6 +88,14 @@ export default function QueueFeatureV2({ onOpenDossier }: DeskSlotProps) {
       : transfersQuery.error instanceof Error
         ? transfersQuery.error.message
         : null;
+
+  if (transfersQuery.isPending) {
+    return (
+      <section aria-label="Queue v2 operator triage desk">
+        <QueueTriageSkeleton />
+      </section>
+    );
+  }
 
   return (
     <section aria-label="Queue v2 operator triage desk">
