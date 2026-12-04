@@ -1,5 +1,6 @@
 package com.wireapproval.platform.persistence;
 
+import com.wireapproval.platform.identity.TenantScope;
 import com.wireapproval.shared.domain.AuditEvent;
 import com.wireapproval.shared.domain.Gate;
 import com.wireapproval.shared.domain.GateStatus;
@@ -21,6 +22,7 @@ import java.util.Optional;
 
 public class InMemoryWireApprovalRepository implements WireApprovalRepository {
     private final Map<String, String> idempotencyLocks = new HashMap<>();
+    private final Map<String, String> tenantByTransferId = new HashMap<>();
     private final Map<String, Transfer> transfers = new HashMap<>();
     private final Map<String, Map<String, Gate>> gatesByTransfer = new HashMap<>();
     private final Map<String, List<AuditEvent>> eventsByTransfer = new HashMap<>();
@@ -28,15 +30,18 @@ public class InMemoryWireApprovalRepository implements WireApprovalRepository {
 
     @Override
     public synchronized Optional<String> findTransferIdByIdempotencyKey(String clientKey) {
-        return Optional.ofNullable(idempotencyLocks.get(clientKey));
+        return Optional.ofNullable(idempotencyLocks.get(TenantIsolation.idempotencyStorageKey(clientKey)));
     }
 
     @Override
     public synchronized void createTransfer(Transfer transfer, AuditEvent firstEvent, String idempotencyKey, long ttlEpochSeconds) {
-        if (idempotencyLocks.containsKey(idempotencyKey) || transfers.containsKey(transfer.transferId())) {
+        String scopedKey = TenantIsolation.idempotencyStorageKey(idempotencyKey);
+        if (idempotencyLocks.containsKey(scopedKey) || transfers.containsKey(transfer.transferId())) {
             throw new ConflictException("The wire changed before this update was saved.");
         }
-        idempotencyLocks.put(idempotencyKey, transfer.transferId());
+        String tenantId = TenantScope.require();
+        idempotencyLocks.put(scopedKey, transfer.transferId());
+        tenantByTransferId.put(transfer.transferId(), tenantId);
         transfers.put(transfer.transferId(), transfer);
         gatesByTransfer.put(transfer.transferId(), new LinkedHashMap<>());
         List<AuditEvent> events = new ArrayList<>();
@@ -46,7 +51,12 @@ public class InMemoryWireApprovalRepository implements WireApprovalRepository {
 
     @Override
     public synchronized Optional<Transfer> findTransfer(String transferId) {
-        return Optional.ofNullable(transfers.get(transferId));
+        Transfer transfer = transfers.get(transferId);
+        if (transfer == null) {
+            return Optional.empty();
+        }
+        TenantIsolation.assertTenantReadable(transferId, tenantByTransferId.get(transferId));
+        return Optional.of(transfer);
     }
 
     @Override
@@ -55,6 +65,7 @@ public class InMemoryWireApprovalRepository implements WireApprovalRepository {
         if (transfer == null) {
             throw new NotFoundException("Wire " + transferId + " was not found.");
         }
+        TenantIsolation.assertTenantReadable(transferId, tenantByTransferId.get(transferId));
         List<Gate> gates = gatesByTransfer.getOrDefault(transferId, Map.of()).values().stream()
                 .sorted(Comparator.comparing(Gate::sortKey))
                 .toList();
@@ -66,7 +77,9 @@ public class InMemoryWireApprovalRepository implements WireApprovalRepository {
 
     @Override
     public synchronized List<Transfer> listTransfers() {
+        String tenantId = TenantScope.require();
         return transfers.values().stream()
+                .filter(transfer -> tenantId.equals(tenantByTransferId.get(transfer.transferId())))
                 .sorted(Comparator.comparing((Transfer t) -> t.createdAt() + "#" + t.transferId()).reversed())
                 .toList();
     }

@@ -25,7 +25,7 @@ class SegregationOfDutiesTest {
 
         SodViolationException ex = assertThrows(
                 SodViolationException.class,
-                () -> SegregationOfDuties.check(new ActorContext("alice", Role.FINANCE_MANAGER), transfer, gate, List.of(gate)));
+                () -> SegregationOfDuties.check(new ActorContext("alice", Role.FINANCE_MANAGER, "northstar"), transfer, gate, List.of(gate)));
 
         assertEquals("The person who submitted the wire cannot sign it.", ex.getMessage());
     }
@@ -38,7 +38,7 @@ class SegregationOfDutiesTest {
 
         SodViolationException ex = assertThrows(
                 SodViolationException.class,
-                () -> SegregationOfDuties.check(new ActorContext("dave", Role.VP_FINANCE), transfer, vp, List.of(controller, vp)));
+                () -> SegregationOfDuties.check(new ActorContext("dave", Role.VP_FINANCE, "northstar"), transfer, vp, List.of(controller, vp)));
 
         assertEquals("The same person cannot decide more than one gate on a wire.", ex.getMessage());
     }
@@ -50,7 +50,7 @@ class SegregationOfDutiesTest {
 
         assertThrows(
                 SodViolationException.class,
-                () -> SegregationOfDuties.check(new ActorContext("carol", Role.FINANCE_MANAGER), transfer, gate, List.of(gate)));
+                () -> SegregationOfDuties.check(new ActorContext("carol", Role.FINANCE_MANAGER, "northstar"), transfer, gate, List.of(gate)));
     }
 
     @Test
@@ -59,7 +59,7 @@ class SegregationOfDutiesTest {
         Gate gate = WireDomainFactories.buildGate(transfer.transferId(), GateType.APPROVAL, "SLOT_1", Role.FINANCE_MANAGER, GateStatus.PENDING, null);
 
         assertDoesNotThrow(() -> SegregationOfDuties.check(
-                new ActorContext("carol", Role.FINANCE_MANAGER),
+                new ActorContext("carol", Role.FINANCE_MANAGER, "northstar"),
                 transfer,
                 gate,
                 List.of(gate)));

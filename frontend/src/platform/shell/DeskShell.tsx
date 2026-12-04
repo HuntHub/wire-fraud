@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { PERSONAS } from "../../shared/domain/types";
+import { PERSONAS, TENANTS } from "../../shared/domain/types";
 import { useCognitoAuth } from "../auth/CognitoAuthContext";
 import { usePersona } from "../auth/PersonaContext";
+import { useTenant } from "../auth/TenantContext";
 import { useActiveFlags, useFeatureVersionSelector } from "../flags/FlagContext";
 import {
   FeatureSlot,
@@ -35,6 +36,7 @@ function nyClock(now: Date): string {
 
 export function DeskShell() {
   const { persona, setPersona } = usePersona();
+  const { tenant, setTenantId } = useTenant();
   const cognito = useCognitoAuth();
   const activeFlags = useActiveFlags();
   const selectVersionFlag = useFeatureVersionSelector();
@@ -121,6 +123,26 @@ export function DeskShell() {
                 </button>
               )}
             </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="font-mono text-[11px] tracking-wider text-[#8FB4D4]">TENANT</p>
+            {TENANTS.map((candidate) => {
+              const active = candidate.id === tenant.id;
+              return (
+                <button
+                  key={candidate.id}
+                  type="button"
+                  onClick={() => setTenantId(candidate.id)}
+                  className={`rounded-sm border px-3 py-1.5 text-sm ${
+                    active
+                      ? "border-[#F4C56D] bg-[#1C4E7D] text-white"
+                      : "border-[#35597A] bg-transparent text-[#D5E4F2]"
+                  }`}
+                >
+                  {candidate.name}
+                </button>
+              );
+            })}
           </div>
           <div className="flex gap-2 overflow-x-auto pb-1" role="radiogroup" aria-label="Operator">
             {PERSONAS.map((candidate) => {

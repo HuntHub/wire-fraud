@@ -7,6 +7,14 @@ export class ApiError extends Error {
   }
 }
 
+type TenantIdSupplier = () => string;
+
+let tenantIdSupplier: TenantIdSupplier = () => "northstar";
+
+export function registerTenantIdSupplier(supplier: TenantIdSupplier): void {
+  tenantIdSupplier = supplier;
+}
+
 function baseUrl(): string {
   const value = import.meta.env.VITE_API_BASE_URL?.replace(/\/$/, "");
   if (!value) {
@@ -19,6 +27,7 @@ export async function apiRequest<T>(persona: Persona, path: string, init: Reques
   const headers = new Headers(init.headers);
   headers.set("x-user-id", persona.userId);
   headers.set("x-user-role", persona.role);
+  headers.set("x-tenant-id", tenantIdSupplier());
   const session = readSession();
   if (session?.accessToken) {
     headers.set("authorization", `Bearer ${session.accessToken}`);

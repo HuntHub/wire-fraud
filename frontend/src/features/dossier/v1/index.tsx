@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { usePersona } from "../../../platform/auth/PersonaContext";
+import { useTenant } from "../../../platform/auth/TenantContext";
 import type { DeskSlotProps } from "../../../platform/shell/slotTypes";
 import type { Gate } from "../../../shared/domain/types";
 import { DossierSkeleton } from "../../../shared/ui/Skeleton";
@@ -11,12 +12,13 @@ import { GateDecisionModal } from "./components/GateDecisionModal";
 
 export default function DossierFeature({ selectedTransferId }: DeskSlotProps) {
   const { persona } = usePersona();
+  const { tenant } = useTenant();
   const queryClient = useQueryClient();
   const [activeGate, setActiveGate] = useState<Gate | null>(null);
   const [notes, setNotes] = useState("");
 
   const dossierQuery = useQuery({
-    queryKey: ["transfers", "detail", selectedTransferId, persona.userId, persona.role],
+    queryKey: ["transfers", "detail", selectedTransferId, tenant.id, persona.userId, persona.role],
     queryFn: () => getTransfer(persona, selectedTransferId!),
     enabled: Boolean(selectedTransferId),
     refetchInterval: 4_000,
@@ -26,7 +28,10 @@ export default function DossierFeature({ selectedTransferId }: DeskSlotProps) {
     mutationFn: ({ gate, decision, gateNotes }: { gate: Gate; decision: "APPROVE" | "REJECT"; gateNotes: string }) =>
       decideGate(persona, selectedTransferId!, gate.gateType, gate.slot, decision, gateNotes),
     onSuccess: (updated) => {
-      queryClient.setQueryData(["transfers", "detail", selectedTransferId, persona.userId, persona.role], updated);
+      queryClient.setQueryData(
+        ["transfers", "detail", selectedTransferId, tenant.id, persona.userId, persona.role],
+        updated,
+      );
       void queryClient.invalidateQueries({ queryKey: ["transfers"] });
       setActiveGate(null);
       setNotes("");

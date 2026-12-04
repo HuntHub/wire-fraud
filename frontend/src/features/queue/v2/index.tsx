@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { usePersona } from "../../../platform/auth/PersonaContext";
+import { useTenant } from "../../../platform/auth/TenantContext";
 import type { DeskSlotProps } from "../../../platform/shell/slotTypes";
 import type { Gate } from "../../../shared/domain/types";
 import { QueueTriageSkeleton } from "../../../shared/ui/Skeleton";
@@ -11,13 +12,14 @@ import { TriageWireCard } from "./components/TriageWireCard";
 
 export default function QueueFeatureV2({ onOpenDossier }: DeskSlotProps) {
   const { persona } = usePersona();
+  const { tenant } = useTenant();
   const queryClient = useQueryClient();
   const [lane, setLane] = useState<TriageLane>("OPEN");
   const [sortBy, setSortBy] = useState<TriageSort>("RISK_DESC");
   const [query, setQuery] = useState("");
 
   const transfersQuery = useQuery({
-    queryKey: ["transfers", "list", persona.userId, persona.role],
+    queryKey: ["transfers", "list", tenant.id, persona.userId, persona.role],
     queryFn: () => listTransfers(persona),
     refetchInterval: 4_000,
   });

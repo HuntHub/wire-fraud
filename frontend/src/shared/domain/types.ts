@@ -1,5 +1,15 @@
 export type Role = "SUBMITTER" | "CALLBACK_OFFICER" | "FINANCE_MANAGER" | "CONTROLLER" | "VP_FINANCE";
 
+export type Tenant = {
+  id: string;
+  name: string;
+};
+
+export const TENANTS: Tenant[] = [
+  { id: "northstar", name: "Northstar Capital" },
+  { id: "harbor", name: "Harbor Fund" },
+];
+
 export type Persona = {
   userId: string;
   name: string;

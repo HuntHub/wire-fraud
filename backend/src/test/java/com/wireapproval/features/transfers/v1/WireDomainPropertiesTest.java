@@ -118,7 +118,7 @@ class WireDomainPropertiesTest {
                 GateStatus.PENDING,
                 null);
         List<Gate> gates = List.of(alreadySigned, targetGate);
-        ActorContext actor = new ActorContext(candidateActor, actorRole);
+        ActorContext actor = new ActorContext(candidateActor, actorRole, "northstar");
 
         boolean violates = candidateActor.equals(submitter)
                 || candidateActor.equals(firstSigner)

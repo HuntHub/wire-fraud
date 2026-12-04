@@ -21,7 +21,7 @@ public final class BearerIdentityClaimsParser {
     private BearerIdentityClaimsParser() {
     }
 
-    public static Optional<ActorContext> tryParse(String authorizationHeader) {
+    public static Optional<ActorContext> tryParse(String authorizationHeader, String tenantId) {
         if (authorizationHeader == null || authorizationHeader.isBlank()) {
             return Optional.empty();
         }
@@ -49,7 +49,7 @@ public final class BearerIdentityClaimsParser {
             if (role == Role.SYSTEM) {
                 throw new UnauthorizedException("SYSTEM is not a caller role.");
             }
-            return Optional.of(new ActorContext(userId.trim(), role));
+            return Optional.of(new ActorContext(userId.trim(), role, tenantId));
         } catch (IllegalArgumentException ex) {
             throw new UnauthorizedException("Bearer token could not be parsed.");
         }

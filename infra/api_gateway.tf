@@ -76,6 +76,7 @@ resource "aws_apigatewayv2_api" "http" {
       "authorization",
       "x-user-id",
       "x-user-role",
+      "x-tenant-id",
       "idempotency-key",
     ]
     allow_methods = ["GET", "POST", "OPTIONS"]

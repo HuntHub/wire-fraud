@@ -13,9 +13,10 @@
 
 ## Shared & Platform Foundations
 - **Frontend Shared (`frontend/src/shared/`):** `domain/types.ts`, `domain/eligibility.ts`, `ui/{StatusStamp,FormField,DetailItem,Skeleton}.tsx`.
-- **Frontend Platform (`frontend/src/platform/`):** `api/httpClient.ts`, `auth/{PersonaContext,CognitoAuthContext,cognitoSession}`, `rbac/RequireRole.tsx`, `flags/FlagContext.tsx`, `shell/{DeskShell,FeatureSlot,App}.tsx`.
+- **Frontend Platform (`frontend/src/platform/`):** `api/httpClient.ts`, `auth/{PersonaContext,TenantContext,CognitoAuthContext,cognitoSession}`, `rbac/RequireRole.tsx`, `flags/FlagContext.tsx`, `shell/{DeskShell,FeatureSlot,App}.tsx`.
+- **Multi-tenant desk (phase 1):** Desk callers send `X-Tenant-Id` (`northstar` = Northstar Capital, `harbor` = Harbor Fund). `transfers/v1` list/get/create/decide are tenant-isolated; workers load by transfer id without tenant scope.
 - **Backend Shared (`com.wireapproval.shared`):** `domain/*` records/enums, `crypto/{AccountFingerprint,HashChainService,Timestamps}`, `error/*`.
-- **Backend Platform (`com.wireapproval.platform`):** `runtime/{WireApprovalApplication,StreamLambdaHandler}`, `identity/{RequestIdentityResolver,BearerIdentityClaimsParser,CognitoJwtClaimsParser}`, `web/{ApiExceptionHandler,LocalHealthController,LocalAuditArchiveController}`, `persistence/{WireApprovalRepository,DynamoWireApprovalRepository,InMemoryWireApprovalRepository}`, `integrations/{StepFunctionsGateway,AwsStepFunctionsGateway,VendorDirectoryGateway,VersionedGatewaySelector,StepFunctionsArnResolver}`, `archiver/AuditStreamArchiverHandler`, `config/PlatformConfig`.
+- **Backend Platform (`com.wireapproval.platform`):** `runtime/{WireApprovalApplication,StreamLambdaHandler}`, `identity/{RequestIdentityResolver,TenantScope,BearerIdentityClaimsParser,CognitoJwtClaimsParser}`, `web/{TenantScopeFilter,ApiExceptionHandler,LocalHealthController,LocalAuditArchiveController}`, `persistence/{WireApprovalRepository,DynamoWireApprovalRepository,InMemoryWireApprovalRepository,TenantIsolation}`, `integrations/{StepFunctionsGateway,AwsStepFunctionsGateway,VendorDirectoryGateway,VersionedGatewaySelector,StepFunctionsArnResolver}`, `archiver/AuditStreamArchiverHandler`, `config/PlatformConfig`.
 - **Infra Platform (`infra/*.tf`):** `dynamodb.tf`, `s3.tf`, `frontend_hosting.tf` (S3+CloudFront desk), `cognito.tf` (User Pool + JWT authorizer), `archiver.tf`, `api_gateway.tf` (`STATE_MACHINE_ARN_PREFIX*`), `moved.tf`.
 
 ## Backend HTTP Endpoints

@@ -85,6 +85,7 @@ public class PlatformConfig {
                                 "content-type",
                                 "x-user-id",
                                 "x-user-role",
+                                "x-tenant-id",
                                 "authorization",
                                 "idempotency-key");
             }

@@ -1,5 +1,6 @@
 package com.wireapproval.platform.persistence;
 
+import com.wireapproval.platform.identity.TenantScope;
 import com.wireapproval.shared.domain.ApprovalTier;
 import com.wireapproval.shared.domain.AuditEvent;
 import com.wireapproval.shared.domain.EventType;
@@ -51,20 +52,22 @@ public class DynamoWireApprovalRepository implements WireApprovalRepository {
 
     @Override
     public Optional<String> findTransferIdByIdempotencyKey(String clientKey) {
-        return getItem("IDEMPOTENCY#" + clientKey, "LOCK").map(item -> required(item, "transferId"));
+        return getItem(TenantIsolation.idempotencyStorageKey(clientKey), "LOCK").map(item -> required(item, "transferId"));
     }
 
     @Override
     public void createTransfer(Transfer transfer, AuditEvent firstEvent, String idempotencyKey, long ttlEpochSeconds) {
+        String tenantId = TenantScope.require();
+        String scopedIdempotencyKey = TenantIsolation.idempotencyStorageKey(idempotencyKey);
         Map<String, AttributeValue> lock = new HashMap<>();
-        lock.put("PK", s("IDEMPOTENCY#" + idempotencyKey));
+        lock.put("PK", s(scopedIdempotencyKey));
         lock.put("SK", s("LOCK"));
         lock.put("transferId", s(transfer.transferId()));
         lock.put("createdAt", s(transfer.createdAt()));
         lock.put("ttl", n(ttlEpochSeconds));
 
-        Map<String, AttributeValue> metadata = transferItem(transfer);
-        metadata.put("GSI1PK", s("TRANSFERS"));
+        Map<String, AttributeValue> metadata = transferItem(transfer, tenantId);
+        metadata.put("GSI1PK", s(TenantIsolation.transfersGsiPartitionKey(tenantId)));
         metadata.put("GSI1SK", s(transfer.createdAt() + "#" + transfer.transferId()));
 
         write(List.of(
@@ -75,7 +78,12 @@ public class DynamoWireApprovalRepository implements WireApprovalRepository {
 
     @Override
     public Optional<Transfer> findTransfer(String transferId) {
-        return getItem(pk(transferId), "METADATA").map(this::toTransfer);
+        Optional<Map<String, AttributeValue>> item = getItem(pk(transferId), "METADATA");
+        if (item.isEmpty()) {
+            return Optional.empty();
+        }
+        TenantIsolation.assertTenantReadable(transferId, str(item.get(), "tenantId"));
+        return Optional.of(toTransfer(item.get()));
     }
 
     @Override
@@ -87,6 +95,7 @@ public class DynamoWireApprovalRepository implements WireApprovalRepository {
         for (Map<String, AttributeValue> item : items) {
             String sk = required(item, "SK");
             if ("METADATA".equals(sk)) {
+                TenantIsolation.assertTenantReadable(transferId, str(item, "tenantId"));
                 transfer = toTransfer(item);
             } else if (sk.startsWith("EVENT#")) {
                 events.add(toEvent(item));
@@ -103,6 +112,7 @@ public class DynamoWireApprovalRepository implements WireApprovalRepository {
 
     @Override
     public List<Transfer> listTransfers() {
+        String tenantId = TenantScope.require();
         List<Transfer> transfers = new ArrayList<>();
         Map<String, AttributeValue> startKey = null;
         int pages = 0;
@@ -114,7 +124,7 @@ public class DynamoWireApprovalRepository implements WireApprovalRepository {
                     .tableName(tableName)
                     .indexName("GSI1")
                     .keyConditionExpression("GSI1PK = :pk")
-                    .expressionAttributeValues(Map.of(":pk", s("TRANSFERS")))
+                    .expressionAttributeValues(Map.of(":pk", s(TenantIsolation.transfersGsiPartitionKey(tenantId))))
                     .scanIndexForward(false);
             if (startKey != null) {
                 query.exclusiveStartKey(startKey);
@@ -401,10 +411,11 @@ public class DynamoWireApprovalRepository implements WireApprovalRepository {
                 .build();
     }
 
-    private Map<String, AttributeValue> transferItem(Transfer transfer) {
+    private Map<String, AttributeValue> transferItem(Transfer transfer, String tenantId) {
         Map<String, AttributeValue> item = new HashMap<>();
         item.put("PK", s(pk(transfer.transferId())));
         item.put("SK", s("METADATA"));
+        item.put("tenantId", s(tenantId));
         item.put("transferId", s(transfer.transferId()));
         putIfPresent(item, "vendorId", transfer.vendorId());
         item.put("vendorName", s(transfer.vendorName()));

@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { CognitoAuthProvider, useCognitoAuth } from "../auth/CognitoAuthContext";
 import { PersonaProvider } from "../auth/PersonaContext";
+import { TenantProvider } from "../auth/TenantContext";
 import { FlagProvider } from "../flags/FlagContext";
 import { DeskShell } from "./DeskShell";
 
@@ -53,9 +54,11 @@ export function App() {
       <CognitoAuthProvider>
         <FlagProvider>
           <PersonaProvider>
-            <AuthGate>
-              <DeskShell />
-            </AuthGate>
+            <TenantProvider>
+              <AuthGate>
+                <DeskShell />
+              </AuthGate>
+            </TenantProvider>
           </PersonaProvider>
         </FlagProvider>
       </CognitoAuthProvider>

@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { usePersona } from "../../../platform/auth/PersonaContext";
+import { useTenant } from "../../../platform/auth/TenantContext";
 import type { DeskSlotProps } from "../../../platform/shell/slotTypes";
 import { VendorsListSkeleton } from "../../../shared/ui/Skeleton";
 import { listVendors } from "./api";
@@ -7,8 +8,9 @@ import { listVendors } from "./api";
 export default function VendorsDirectoryV1(props: DeskSlotProps) {
   void props;
   const { persona } = usePersona();
+  const { tenant } = useTenant();
   const vendorsQuery = useQuery({
-    queryKey: ["vendors-directory", persona.userId, persona.role],
+    queryKey: ["vendors-directory", tenant.id, persona.userId, persona.role],
     queryFn: () => listVendors(persona),
   });
 

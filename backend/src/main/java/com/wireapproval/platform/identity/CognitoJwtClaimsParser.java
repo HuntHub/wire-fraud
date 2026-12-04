@@ -1,6 +1,5 @@
 package com.wireapproval.platform.identity;
 
-import com.wireapproval.shared.domain.ActorContext;
 import com.wireapproval.shared.domain.Role;
 import com.wireapproval.shared.error.UnauthorizedException;
 

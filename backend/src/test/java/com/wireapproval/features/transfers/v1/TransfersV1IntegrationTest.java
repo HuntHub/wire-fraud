@@ -41,6 +41,7 @@ class TransfersV1IntegrationTest {
                 .andExpect(jsonPath("$.status").value("ok"));
 
         mockMvc.perform(post("/api/v1/vendors/seed")
+                        .header("X-Tenant-Id", "northstar")
                         .header("X-User-Id", "alice")
                         .header("X-User-Role", "SUBMITTER"))
                 .andExpect(status().isOk());
@@ -60,6 +61,7 @@ class TransfersV1IntegrationTest {
         String createdBody = mockMvc.perform(post("/api/v1/transfers")
                         .contentType(MediaType.APPLICATION_JSON)
                         .header("Idempotency-Key", idempotencyKey)
+                        .header("X-Tenant-Id", "northstar")
                         .header("X-User-Id", "alice")
                         .header("X-User-Role", "SUBMITTER")
                         .content(payload))
@@ -70,6 +72,7 @@ class TransfersV1IntegrationTest {
         String duplicateBody = mockMvc.perform(post("/api/v1/transfers")
                         .contentType(MediaType.APPLICATION_JSON)
                         .header("Idempotency-Key", idempotencyKey)
+                        .header("X-Tenant-Id", "northstar")
                         .header("X-User-Id", "alice")
                         .header("X-User-Role", "SUBMITTER")
                         .content(payload))
@@ -81,6 +84,7 @@ class TransfersV1IntegrationTest {
 
         mockMvc.perform(post("/api/v1/transfers/{id}/gates/CALLBACK/PRIMARY/decision", transferId)
                         .contentType(MediaType.APPLICATION_JSON)
+                        .header("X-Tenant-Id", "northstar")
                         .header("X-User-Id", "alice")
                         .header("X-User-Role", "CALLBACK_OFFICER")
                         .content("{\"decision\":\"APPROVE\",\"notes\":\"self approve attempt\"}"))
@@ -88,6 +92,7 @@ class TransfersV1IntegrationTest {
 
         mockMvc.perform(post("/api/v1/transfers/{id}/gates/CALLBACK/PRIMARY/decision", transferId)
                         .contentType(MediaType.APPLICATION_JSON)
+                        .header("X-Tenant-Id", "northstar")
                         .header("X-User-Id", "bob")
                         .header("X-User-Role", "CALLBACK_OFFICER")
                         .content("{\"decision\":\"APPROVE\",\"notes\":\"Spoke with Jordan Hale\"}"))
@@ -96,6 +101,7 @@ class TransfersV1IntegrationTest {
 
         mockMvc.perform(post("/api/v1/transfers/{id}/gates/APPROVAL/SLOT_1/decision", transferId)
                         .contentType(MediaType.APPLICATION_JSON)
+                        .header("X-Tenant-Id", "northstar")
                         .header("X-User-Id", "dave")
                         .header("X-User-Role", "CONTROLLER")
                         .content("{\"decision\":\"APPROVE\",\"notes\":\"Controller approved\"}"))
@@ -104,6 +110,7 @@ class TransfersV1IntegrationTest {
 
         String releasedBody = mockMvc.perform(post("/api/v1/transfers/{id}/gates/APPROVAL/SLOT_2/decision", transferId)
                         .contentType(MediaType.APPLICATION_JSON)
+                        .header("X-Tenant-Id", "northstar")
                         .header("X-User-Id", "eve")
                         .header("X-User-Role", "VP_FINANCE")
                         .content("{\"decision\":\"APPROVE\",\"notes\":\"VP Finance approved\"}"))
