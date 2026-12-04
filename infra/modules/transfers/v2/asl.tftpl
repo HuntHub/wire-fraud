@@ -27,7 +27,7 @@
     "WaitForCallbackVerification": {
       "Type": "Task",
       "Resource": "arn:${partition}:states:::lambda:invoke.waitForTaskToken",
-      "TimeoutSeconds": 3600,
+      "TimeoutSeconds": 86400,
       "Parameters": {
         "FunctionName": "${gate_alias_arn}",
         "Payload": {
@@ -76,7 +76,7 @@
     "SingleApproverGate": {
       "Type": "Task",
       "Resource": "arn:${partition}:states:::lambda:invoke.waitForTaskToken",
-      "TimeoutSeconds": 3600,
+      "TimeoutSeconds": 86400,
       "Parameters": {
         "FunctionName": "${gate_alias_arn}",
         "Payload": {
@@ -104,7 +104,7 @@
     "SequentialApproverStep1": {
       "Type": "Task",
       "Resource": "arn:${partition}:states:::lambda:invoke.waitForTaskToken",
-      "TimeoutSeconds": 3600,
+      "TimeoutSeconds": 86400,
       "Parameters": {
         "FunctionName": "${gate_alias_arn}",
         "Payload": {
@@ -132,7 +132,7 @@
     "SequentialApproverStep2": {
       "Type": "Task",
       "Resource": "arn:${partition}:states:::lambda:invoke.waitForTaskToken",
-      "TimeoutSeconds": 3600,
+      "TimeoutSeconds": 86400,
       "Parameters": {
         "FunctionName": "${gate_alias_arn}",
         "Payload": {
@@ -168,7 +168,7 @@
             "ParallelControllerGate": {
               "Type": "Task",
               "Resource": "arn:${partition}:states:::lambda:invoke.waitForTaskToken",
-              "TimeoutSeconds": 3600,
+              "TimeoutSeconds": 86400,
               "Parameters": {
                 "FunctionName": "${gate_alias_arn}",
                 "Payload": {
@@ -189,7 +189,7 @@
             "ParallelVpFinanceGate": {
               "Type": "Task",
               "Resource": "arn:${partition}:states:::lambda:invoke.waitForTaskToken",
-              "TimeoutSeconds": 3600,
+              "TimeoutSeconds": 86400,
               "Parameters": {
                 "FunctionName": "${gate_alias_arn}",
                 "Payload": {

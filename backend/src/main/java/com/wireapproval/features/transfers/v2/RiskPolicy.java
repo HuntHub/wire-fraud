@@ -4,7 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalTime;
 
 /**
- * v2 demo policy: medium tier starts at $20k; callback wait shortened in ASL (1h).
+ * v2 policy: medium tier starts at $20k; callback/approval waits match v1 (24h) in ASL.
  */
 public record RiskPolicy(
         BigDecimal highValue,

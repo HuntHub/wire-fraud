@@ -8,7 +8,7 @@
 | **Transfer Queue** | `v2` (default; `v1` retired) | `queue/v2/` (`QueueFeatureV2`) | Uses `transfers.v1` | Uses `transfers/v1` | — |
 | **Wire Dossier** | `v1` (default), `v2` (flagged) | `dossier/v1/`, `dossier/v2/` (gate timeline first) | Uses `transfers.v1` | Uses `transfers/v1` | `dossier_v2` |
 | **Vendor Directory UI** | `v1` | `vendors/v1/` | `vendors/v2` API (seed/list) | `vendors/v2` routes | — |
-| **Transfers Engine** | `v1` (default API), `v2` (side-by-side) | Consumed via `/api/v1/transfers*` (desk) / `/api/v2/transfers*` | `transfers/v1/`, `transfers/v2/` (`RiskPolicy`, 1h callback timeout) | `transfers/v1/`, `transfers/v2/` | `STATE_MACHINE_ARN_V1` / `V2` |
+| **Transfers Engine** | `v1` (default API), `v2` (side-by-side) | Consumed via `/api/v1/transfers*` (desk) / `/api/v2/transfers*` | `transfers/v1/`, `transfers/v2/` (`RiskPolicy`, 24h waits) | `transfers/v1/`, `transfers/v2/` | `STATE_MACHINE_ARN_V1` / `V2` |
 | **Vendor Directory API** | `v1` + `v2` | — | `vendors/v1/`, `vendors/v2/` (+ Harbor Custody seed) | `vendors/v1/`, `vendors/v2/` | `/api/v1\|v2/vendors*` |
 
 ## Shared & Platform Foundations
@@ -22,14 +22,14 @@
 - `POST /api/v1/vendors/seed` & `GET /api/v1/vendors` → `vendors.v1`
 - `POST /api/v2/vendors/seed` & `GET /api/v2/vendors` → `vendors.v2`
 - `POST /api/v1/transfers` → `transfers.v1` (`Idempotency-Key`, `SUBMITTER`)
-- `POST /api/v2/transfers` → `transfers.v2` (policy-as-data medium tier at $20k; ASL wait 3600s)
+- `POST /api/v2/transfers` → `transfers.v2` (policy-as-data medium tier at $20k; ASL wait 86400s)
 - `GET /api/v{1,2}/transfers`, `GET …/{id}`, `POST …/gates/{gateType}/{slot}/decision`
 - `GET /health` → local readiness
 - `GET /api/local/audit-archive` → local Object Lock stand-in (`hashChainValid` entries)
 
 ## Step Functions Workflow
 - `transfers/v1`: callback/approval waits up to 24h (`TimeoutSeconds: 86400`)
-- `transfers/v2`: same graph with `TimeoutSeconds: 3600` for faster demo expiry
+- `transfers/v2`: same graph with `TimeoutSeconds: 86400` (24h waits, matching v1)
 - Workers under `features.transfers.v{1,2}.worker`
 
 ## Verification Commands
