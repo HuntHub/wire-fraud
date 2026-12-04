@@ -35,6 +35,11 @@ resource "aws_cognito_user_pool" "desk" {
     mutable             = true
     required            = false
   }
+
+  # Cognito forbids changing/removing schema after create; ignore provider drift on this block.
+  lifecycle {
+    ignore_changes = [schema]
+  }
 }
 
 resource "aws_cognito_user_pool_domain" "desk" {
