@@ -44,6 +44,10 @@ Apply only for an explicit deploy request, and only when the plan does not destr
 terraform apply -input=false /tmp/wire-approval.tfplan
 ```
 
+### Background applies (default)
+
+Always run `terraform plan` (when paired with apply), `terraform apply`, and `deploy-frontend.sh` as **background shells** (`block_until_ms: 0`) so a queued user message cannot cancel SnapStart/Lambda publishes mid-flight. Watch for `Apply complete!`, `Error:`, and a final `DEPLOY_DONE` marker; smoke-check the terminal once after start, then leave the chat free. Do **not** run two applies against the same `infra/` state in parallel (Terraform state lock). Package can stay foreground if it finishes quickly; if packaging is slow, background that too and chain apply after it succeeds.
+
 Do not commit `.terraform/`, `*.tfstate`, or plan files. Commit `.terraform.lock.hcl` only when the user asks to commit Terraform changes.
 
 ## Report
