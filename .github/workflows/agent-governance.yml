@@ -97,7 +97,8 @@ jobs:
             });
 
       - name: Enforce verdict
-        run: grep -q "^VERDICT: PASS" review_output.md
+        run: |
+          grep -q "^VERDICT: PASS" review_output.md
 
       - name: Optional Codex supplemental review
         env:
