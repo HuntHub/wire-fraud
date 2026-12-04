@@ -1,4 +1,4 @@
-name: Agent Governance & Verification
+name: "Agent Governance and Verification"
 
 on:
   pull_request:
@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   deterministic-and-empirical-gate:
-    name: Deterministic, Slice & Empirical Gate
+    name: "Deterministic, Slice and Empirical Gate"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
