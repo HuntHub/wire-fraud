@@ -1,9 +1,11 @@
 # Required checks for `main` (maker-checker)
 
-Configure GitHub branch protection on `main` with:
+Configure GitHub branch protection (or rulesets) on `main` with the jobs below.
+
+**GitHub Free + private repos cannot enable branch protection / rulesets.** Use GitHub Pro, an org plan, or make the repo public first — otherwise these checks can still *run* on PRs but cannot be *required* to merge.
 
 ## Required status checks
-1. `Deterministic, Slice & Empirical Gate` (job in `.github/workflows/agent-governance.yml`)
+1. `Deterministic, Slice and Empirical Gate` (job in `.github/workflows/agent-governance.yml`)
 2. `Independent Architectural Audit` (deterministic `./scripts/audit-architecture`; fails closed)
 
 ## Review / merge rules

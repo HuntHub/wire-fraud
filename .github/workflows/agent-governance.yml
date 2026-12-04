@@ -35,7 +35,7 @@ jobs:
         with:
           terraform_wrapper: false
 
-      - name: Install frontend dependencies & Playwright Chromium
+      - name: "Install frontend dependencies and Playwright Chromium"
         run: |
           npm --prefix frontend ci
           npx --prefix frontend playwright install --with-deps chromium
@@ -97,7 +97,8 @@ jobs:
             });
 
       - name: Enforce verdict
-        run: grep -q "^VERDICT: PASS" review_output.md
+        run: |
+          grep -q "^VERDICT: PASS" review_output.md
 
       - name: Optional Codex supplemental review
         env:
