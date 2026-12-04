@@ -35,7 +35,7 @@ jobs:
         with:
           terraform_wrapper: false
 
-      - name: Install frontend dependencies & Playwright Chromium
+      - name: "Install frontend dependencies and Playwright Chromium"
         run: |
           npm --prefix frontend ci
           npx --prefix frontend playwright install --with-deps chromium
