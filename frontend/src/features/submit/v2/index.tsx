@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { usePersona } from "../../../platform/auth/PersonaContext";
+import { useTenant } from "../../../platform/auth/TenantContext";
 import type { DeskSlotProps } from "../../../platform/shell/slotTypes";
 import type { Transfer, WireDraft } from "../../../shared/domain/types";
 import { FormField } from "../../../shared/ui/FormField";
@@ -27,6 +28,7 @@ type SubmitVariables = {
 
 export default function SubmitWireFeatureV2({ onStageTransfer, onOpenDossier }: DeskSlotProps) {
   const { persona } = usePersona();
+  const { tenant } = useTenant();
   const queryClient = useQueryClient();
   const [selection, setSelection] = useState<string | null>(null);
   const [draft, setDraft] = useState<WireDraft>(emptyDraft);
@@ -38,7 +40,7 @@ export default function SubmitWireFeatureV2({ onStageTransfer, onOpenDossier }: 
   const [validationError, setValidationError] = useState<string | null>(null);
 
   const vendorsQuery = useQuery({
-    queryKey: ["vendors", persona.userId, persona.role],
+    queryKey: ["vendors", tenant.id, persona.userId, persona.role],
     queryFn: () => seedVendors(persona),
   });
 
