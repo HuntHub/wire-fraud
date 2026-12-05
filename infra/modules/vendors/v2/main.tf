@@ -4,6 +4,7 @@ locals {
     create = "POST /api/${var.version_tag}/vendors"
     post   = "POST /api/${var.version_tag}/vendors/{proxy+}"
     put    = "PUT /api/${var.version_tag}/vendors/{proxy+}"
+    delete = "DELETE /api/${var.version_tag}/vendors/{proxy+}"
   }
 }
 

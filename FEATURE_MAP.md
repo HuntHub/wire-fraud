@@ -7,9 +7,9 @@
 | **Submit Wire** | `v2` | `submit/v2/` (live risk preview) | Uses `transfers.v2` + `vendors.v2` | Uses `transfers/v2` + `vendors/v2` | — |
 | **Transfer Queue** | `v2` | `queue/v2/` (`QueueFeatureV2`) | Uses `transfers.v2` | Uses `transfers/v2` | — |
 | **Wire Dossier** | `v2` | `dossier/v2/` (gate timeline first) | Uses `transfers.v2` | Uses `transfers/v2` | — |
-| **Vendor Directory UI** | `v1` | `vendors/v1/` (folder name only) | `vendors.v2` API (seed/list/create/update) | `vendors/v2` routes | — |
+| **Vendor Directory UI** | `v2` | `vendors/v2/` | `vendors.v2` API (seed/list/create/update/deactivate) | `vendors/v2` routes | — |
 | **Transfers Engine** | `v2` | Consumed via `/api/v2/transfers*` | `transfers/v2/` (`TenantPolicyPacks` / `RiskPolicy`, 24h waits) | `transfers/v2/` | `STATE_MACHINE_ARN_V2` / prefix |
-| **Vendor Directory API** | `v2` | — | `vendors/v2/` (+ Harbor Custody seed) | `vendors/v2/` | `/api/v2/vendors*` |
+| **Vendor Directory API** | `v2` | — | `vendors/v2/` (+ Harbor Custody seed; soft-deactivate) | `vendors/v2/` | `/api/v2/vendors*` |
 
 ## Shared & Platform Foundations
 - **Frontend Shared (`frontend/src/shared/`):** `domain/types.ts`, `domain/eligibility.ts`, `ui/{StatusStamp,FormField,DetailItem,Skeleton}.tsx`.
@@ -26,7 +26,7 @@
 - **Breaking workflow changes** (ASL shape, wait semantics, gate topology that would strand in-flight executions) open a **new transfers lane** (`transfers/v(N+1)` via `new-feature-version`) and keep the old module until RUNNING count is zero, then GC.
 
 ## Backend HTTP Endpoints
-- `POST /api/v2/vendors/seed`, `GET /api/v2/vendors`, `POST /api/v2/vendors`, `PUT /api/v2/vendors/{vendorId}` → `vendors.v2`
+- `POST /api/v2/vendors/seed`, `GET /api/v2/vendors`, `POST /api/v2/vendors`, `PUT /api/v2/vendors/{vendorId}`, `DELETE /api/v2/vendors/{vendorId}` (deactivate) → `vendors.v2`
 - `POST /api/v2/transfers` → `transfers.v2` (policy-as-data; ASL wait 86400s)
 - `GET /api/v2/transfers`, `GET …/{id}`, `POST …/gates/{gateType}/{slot}/decision`
 - `GET /health` → local readiness

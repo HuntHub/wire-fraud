@@ -5,6 +5,7 @@ import com.wireapproval.shared.domain.ActorContext;
 import com.wireapproval.shared.domain.Role;
 import com.wireapproval.shared.error.UnauthorizedException;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -46,6 +47,12 @@ public class VendorController {
     ) {
         requireWriter(request);
         return VendorResponse.from(vendors.updateVendor(vendorId, body));
+    }
+
+    @DeleteMapping("/{vendorId}")
+    VendorResponse deactivate(@PathVariable String vendorId, HttpServletRequest request) {
+        requireWriter(request);
+        return VendorResponse.from(vendors.deactivateVendor(vendorId));
     }
 
     @PostMapping("/seed")

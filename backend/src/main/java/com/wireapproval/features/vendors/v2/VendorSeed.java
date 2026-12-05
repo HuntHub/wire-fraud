@@ -52,6 +52,7 @@ public final class VendorSeed {
                 account,
                 phone,
                 contact,
-                VERIFIED_AT);
+                VERIFIED_AT,
+                true);
     }
 }

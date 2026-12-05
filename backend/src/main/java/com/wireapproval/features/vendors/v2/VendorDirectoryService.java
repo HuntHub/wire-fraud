@@ -33,12 +33,12 @@ public class VendorDirectoryService implements VendorDirectoryGateway {
     @Override
     public List<VendorProfile> listVendors() {
         seedVendors();
-        return repository.listVendors();
+        return repository.listVendors().stream().filter(VendorProfile::active).toList();
     }
 
     public VendorProfile createVendor(VendorWriteRequest request) {
         TenantScope.require();
-        VendorProfile vendor = toProfile(requireVendorId(request.vendorId()), request);
+        VendorProfile vendor = toProfile(requireVendorId(request.vendorId()), request, true);
         repository.putVendor(vendor);
         return vendor;
     }
@@ -46,12 +46,33 @@ public class VendorDirectoryService implements VendorDirectoryGateway {
     public VendorProfile updateVendor(String vendorId, VendorWriteRequest request) {
         TenantScope.require();
         String id = requireVendorId(vendorId);
-        if (repository.findVendor(id).isEmpty()) {
-            throw new NotFoundException("Vendor " + id + " was not found.");
-        }
-        VendorProfile vendor = toProfile(id, request);
+        VendorProfile existing = repository.findVendor(id)
+                .orElseThrow(() -> new NotFoundException("Vendor " + id + " was not found."));
+        VendorProfile vendor = toProfile(id, request, existing.active());
         repository.updateVendor(vendor);
         return vendor;
+    }
+
+    public VendorProfile deactivateVendor(String vendorId) {
+        TenantScope.require();
+        String id = requireVendorId(vendorId);
+        VendorProfile existing = repository.findVendor(id)
+                .orElseThrow(() -> new NotFoundException("Vendor " + id + " was not found."));
+        if (!existing.active()) {
+            return existing;
+        }
+        VendorProfile deactivated = new VendorProfile(
+                existing.vendorId(),
+                existing.legalName(),
+                existing.verifiedRoutingNumber(),
+                existing.verifiedAccountHash(),
+                existing.demoAccountNumber(),
+                existing.verifiedCallbackPhone(),
+                existing.callbackContactName(),
+                existing.lastVerifiedAt(),
+                false);
+        repository.updateVendor(deactivated);
+        return deactivated;
     }
 
     @Override
@@ -69,7 +90,7 @@ public class VendorDirectoryService implements VendorDirectoryGateway {
         }
     }
 
-    private static VendorProfile toProfile(String vendorId, VendorWriteRequest request) {
+    private static VendorProfile toProfile(String vendorId, VendorWriteRequest request, boolean active) {
         String legalName = requireText(request.legalName(), "legalName");
         String routing = requireText(request.verifiedRoutingNumber(), "verifiedRoutingNumber");
         String account = requireText(request.accountNumber(), "accountNumber");
@@ -83,7 +104,8 @@ public class VendorDirectoryService implements VendorDirectoryGateway {
                 account,
                 phone,
                 contact,
-                Timestamps.format(Instant.now()));
+                Timestamps.format(Instant.now()),
+                active);
     }
 
     private static String requireVendorId(String vendorId) {

@@ -8,6 +8,7 @@ public record VendorProfile(
         String demoAccountNumber,
         String verifiedCallbackPhone,
         String callbackContactName,
-        String lastVerifiedAt
+        String lastVerifiedAt,
+        boolean active
 ) {
 }

@@ -9,7 +9,8 @@ public record VendorResponse(
         String demoAccountNumber,
         String verifiedCallbackPhone,
         String callbackContactName,
-        String lastVerifiedAt
+        String lastVerifiedAt,
+        boolean active
 ) {
     public static VendorResponse from(VendorProfile vendor) {
         return new VendorResponse(
@@ -19,6 +20,7 @@ public record VendorResponse(
                 vendor.demoAccountNumber(),
                 vendor.verifiedCallbackPhone(),
                 vendor.callbackContactName(),
-                vendor.lastVerifiedAt());
+                vendor.lastVerifiedAt(),
+                vendor.active());
     }
 }

@@ -33,6 +33,7 @@ export type Vendor = {
   verifiedCallbackPhone: string;
   callbackContactName: string;
   lastVerifiedAt: string;
+  active?: boolean;
 };
 
 export type Gate = {

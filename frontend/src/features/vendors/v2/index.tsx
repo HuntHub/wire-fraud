@@ -7,7 +7,13 @@ import type { DeskSlotProps } from "../../../platform/shell/slotTypes";
 import type { Vendor } from "../../../shared/domain/types";
 import { FormField } from "../../../shared/ui/FormField";
 import { VendorsListSkeleton } from "../../../shared/ui/Skeleton";
-import { createVendor, listVendors, updateVendor, type VendorWriteBody } from "./api";
+import {
+  createVendor,
+  deactivateVendor,
+  listVendors,
+  updateVendor,
+  type VendorWriteBody,
+} from "./api";
 
 const EMPTY_FORM: VendorWriteBody = {
   vendorId: "",
@@ -18,7 +24,7 @@ const EMPTY_FORM: VendorWriteBody = {
   callbackContactName: "",
 };
 
-export default function VendorsDirectoryV1(props: DeskSlotProps) {
+export default function VendorsDirectoryV2(props: DeskSlotProps) {
   void props;
   const { persona } = usePersona();
   const { tenant } = useTenant();
@@ -45,9 +51,22 @@ export default function VendorsDirectoryV1(props: DeskSlotProps) {
     },
   });
 
+  const deactivateMutation = useMutation({
+    mutationFn: (vendorId: string) => deactivateVendor(persona, vendorId),
+    onSuccess: async () => {
+      if (editingId) {
+        setEditingId(null);
+        setForm(EMPTY_FORM);
+      }
+      await queryClient.invalidateQueries({ queryKey: ["vendors-directory", tenant.id] });
+    },
+  });
+
   const vendors = vendorsQuery.data ?? [];
   const error = vendorsQuery.error instanceof Error ? vendorsQuery.error.message : null;
   const saveError = saveMutation.error instanceof Error ? saveMutation.error.message : null;
+  const deactivateError =
+    deactivateMutation.error instanceof Error ? deactivateMutation.error.message : null;
 
   function beginEdit(vendor: Vendor) {
     setEditingId(vendor.vendorId);
@@ -66,7 +85,8 @@ export default function VendorsDirectoryV1(props: DeskSlotProps) {
       <div>
         <h2 className="text-lg font-semibold">Vendor directory</h2>
         <p className="mt-1 text-sm text-[#4C6578]">
-          Tenant-scoped beneficiary masters (API v2). Seed remains for demos; finance roles can create and edit.
+          Tenant-scoped beneficiary masters. Finance roles can create, edit, and deactivate; deactivated
+          vendors leave the picker but remain resolvable for in-flight wires.
         </p>
       </div>
       {error && (
@@ -74,12 +94,20 @@ export default function VendorsDirectoryV1(props: DeskSlotProps) {
           {error}
         </p>
       )}
+      {deactivateError && (
+        <p className="border border-stamp/40 bg-[#F8E8E4] px-3 py-2 text-sm text-stamp" role="alert">
+          {deactivateError}
+        </p>
+      )}
       {vendorsQuery.isPending ? (
         <VendorsListSkeleton />
       ) : (
         <ul className="divide-y divide-line rounded-sm bg-card ring-1 ring-line">
           {vendors.map((vendor) => (
-            <li key={vendor.vendorId} className="grid gap-1 px-4 py-3 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_auto_auto]">
+            <li
+              key={vendor.vendorId}
+              className="grid gap-1 px-4 py-3 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_auto_auto_auto]"
+            >
               <div>
                 <p className="font-semibold">{vendor.legalName}</p>
                 <p className="font-mono text-xs text-[#4C6578]">{vendor.vendorId}</p>
@@ -96,6 +124,16 @@ export default function VendorsDirectoryV1(props: DeskSlotProps) {
                   onClick={() => beginEdit(vendor)}
                 >
                   Edit
+                </button>
+              </RequireRole>
+              <RequireRole allow={["FINANCE_MANAGER", "CONTROLLER"]}>
+                <button
+                  type="button"
+                  className="justify-self-end text-sm font-semibold text-stamp underline disabled:opacity-60"
+                  disabled={deactivateMutation.isPending}
+                  onClick={() => deactivateMutation.mutate(vendor.vendorId)}
+                >
+                  Deactivate
                 </button>
               </RequireRole>
             </li>

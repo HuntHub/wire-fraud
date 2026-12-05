@@ -217,6 +217,7 @@ public class DynamoWireApprovalRepository implements WireApprovalRepository {
         item.put("verifiedCallbackPhone", s(vendor.verifiedCallbackPhone()));
         item.put("callbackContactName", s(vendor.callbackContactName()));
         item.put("lastVerifiedAt", s(vendor.lastVerifiedAt()));
+        item.put("active", AttributeValue.fromBool(vendor.active()));
         return item;
     }
 
@@ -582,6 +583,7 @@ public class DynamoWireApprovalRepository implements WireApprovalRepository {
     }
 
     private VendorProfile toVendor(Map<String, AttributeValue> item) {
+        boolean active = item.get("active") == null || Boolean.TRUE.equals(item.get("active").bool());
         return new VendorProfile(
                 required(item, "vendorId"),
                 required(item, "legalName"),
@@ -590,7 +592,8 @@ public class DynamoWireApprovalRepository implements WireApprovalRepository {
                 required(item, "demoAccountNumber"),
                 required(item, "verifiedCallbackPhone"),
                 required(item, "callbackContactName"),
-                required(item, "lastVerifiedAt"));
+                required(item, "lastVerifiedAt"),
+                active);
     }
 
     private static Map<String, AttributeValue> metadataKey(String transferId) {

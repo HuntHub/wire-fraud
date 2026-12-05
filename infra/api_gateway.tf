@@ -79,7 +79,7 @@ resource "aws_apigatewayv2_api" "http" {
       "x-tenant-id",
       "idempotency-key",
     ]
-    allow_methods = ["GET", "POST", "OPTIONS"]
+    allow_methods = ["GET", "POST", "PUT", "DELETE", "OPTIONS"]
     allow_origins = [
       "https://${aws_cloudfront_distribution.desk.domain_name}",
       "http://127.0.0.1:5173",

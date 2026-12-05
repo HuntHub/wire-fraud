@@ -17,6 +17,7 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -80,6 +81,31 @@ class VendorCrudTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(update))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void deactivateHidesVendorFromListButFindStillWorksForScoring() throws Exception {
+        String body = """
+                {
+                  "vendorId":"temp-vendor",
+                  "legalName":"Temp Vendor",
+                  "verifiedRoutingNumber":"021000021",
+                  "accountNumber":"5555666677",
+                  "verifiedCallbackPhone":"+1-212-555-0144",
+                  "callbackContactName":"Temp"
+                }
+                """;
+        mockMvc.perform(desk(post("/api/v2/vendors"), "northstar", "carol", "FINANCE_MANAGER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(desk(delete("/api/v2/vendors/temp-vendor"), "northstar", "dave", "CONTROLLER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.active").value(false));
+
+        Set<String> listed = vendorIds(list("northstar"));
+        assertFalse(listed.contains("temp-vendor"));
     }
 
     @Test
