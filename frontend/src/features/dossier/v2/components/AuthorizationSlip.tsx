@@ -63,21 +63,20 @@ export function AuthorizationSlip({ persona, transfer, onSelectGate }: Authoriza
                 {gate.resolvedBy ? `${gate.resolvedBy} · ${gate.status}` : "Signature line open"}
               </p>
               {gate.notes && <p className="mt-2 text-sm text-[#314556]">{gate.notes}</p>}
-              {gate.status === "PENDING" && (
-                <div className="mt-3">
-                  {reason ? (
-                    <p className="text-xs text-[#4C6578]">{reason}</p>
-                  ) : (
-                    <button
-                      type="button"
-                      className="rounded-sm bg-fed px-3 py-2 text-sm font-semibold text-white"
-                      onClick={() => onSelectGate(gate)}
-                    >
-                      {gate.gateType === "CALLBACK" ? "Verify by phone" : "Sign this gate"}
-                    </button>
-                  )}
-                </div>
-              )}
+              <div className="mt-3 min-h-[2.5rem]">
+                {gate.status === "PENDING" && reason && (
+                  <p className="text-xs leading-5 text-[#4C6578]">{reason}</p>
+                )}
+                {gate.status === "PENDING" && !reason && (
+                  <button
+                    type="button"
+                    className="rounded-sm bg-fed px-3 py-2 text-sm font-semibold text-white"
+                    onClick={() => onSelectGate(gate)}
+                  >
+                    {gate.gateType === "CALLBACK" ? "Verify by phone" : "Sign this gate"}
+                  </button>
+                )}
+              </div>
             </li>
           );
         })}

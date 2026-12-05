@@ -141,13 +141,12 @@ export default function SubmitWireFeatureV2({ onStageTransfer, onOpenDossier }: 
           <option value={NEW_VENDOR}>New unlisted vendor</option>
         </select>
 
-        {activeSelection === NEW_VENDOR && (
-          <FormField
-            label="Legal name"
-            value={form.vendorName}
-            onChange={(vendorName) => setDraft({ ...form, vendorId: null, vendorName })}
-          />
-        )}
+        <FormField
+          label="Legal name"
+          value={form.vendorName}
+          readOnly={activeSelection !== NEW_VENDOR}
+          onChange={(vendorName) => setDraft({ ...form, vendorId: null, vendorName })}
+        />
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <FormField label="Amount" value={form.amount} inputMode="decimal" onChange={(amount) => setDraft({ ...form, amount })} />
           <FormField label="Currency" value={form.currency} onChange={(currency) => setDraft({ ...form, currency })} />
@@ -162,15 +161,20 @@ export default function SubmitWireFeatureV2({ onStageTransfer, onOpenDossier }: 
             onChange={(accountNumber) => setDraft({ ...form, accountNumber })}
           />
         </div>
-        {bankEdited && (
-          <p className="mt-3 text-sm text-hold">Edited bank details are scored as a change against the verified profile.</p>
-        )}
+        <p
+          className={`mt-3 text-sm text-hold ${bankEdited ? "" : "invisible"}`}
+          aria-hidden={!bankEdited}
+        >
+          Edited bank details are scored as a change against the verified profile.
+        </p>
         <p className="mt-4 break-all font-mono text-xs text-[#4C6578]">Idempotency key {idempotencyKey}</p>
-        {activeError && (
-          <p className="mt-3 text-sm text-stamp" role="alert">
-            {activeError}
-          </p>
-        )}
+        <p
+          className={`mt-3 min-h-[1.25rem] text-sm text-stamp ${activeError ? "" : "invisible"}`}
+          role={activeError ? "alert" : undefined}
+          aria-hidden={!activeError}
+        >
+          {activeError ?? "Placeholder"}
+        </p>
         <div className="mt-4 flex flex-wrap gap-2">
           <button
             type="submit"

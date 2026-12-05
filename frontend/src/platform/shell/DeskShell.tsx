@@ -162,8 +162,8 @@ export function DeskShell() {
                 >
                   <span className="block font-mono text-[11px] tracking-wider">::{candidate.userId}</span>
                   <span className="mt-1 block text-sm">{candidate.name}</span>
-                  <span className="block text-xs text-[#A9C6DE]">{candidate.duty}</span>
-                  <span className="mt-1 block font-mono text-[10px] tracking-wide text-[#8FB4D4]">
+                  <span className="block truncate text-xs text-[#A9C6DE]">{candidate.duty}</span>
+                  <span className="mt-1 block truncate font-mono text-[10px] tracking-wide text-[#8FB4D4]">
                     {candidate.role}
                   </span>
                 </button>

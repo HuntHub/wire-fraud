@@ -1,4 +1,3 @@
-import { RequireRole } from "../../../../platform/rbac/RequireRole";
 import { useTenant } from "../../../../platform/auth/TenantContext";
 import { money } from "../../../../shared/domain/eligibility";
 import type { Persona, Transfer } from "../../../../shared/domain/types";
@@ -97,12 +96,13 @@ export function SubmissionGuide({
           </button>
         </div>
       )}
-      <RequireRole
-        allow={["SUBMITTER"]}
-        fallback={<p className="mt-4 text-sm text-hold">You are signed in as {persona.name}. Only Alice can submit.</p>}
-      >
-        {null}
-      </RequireRole>
+      <p className="mt-4 min-h-[1.25rem] text-sm text-hold">
+        {persona.role === "SUBMITTER" ? (
+          <span className="invisible">Only Alice can submit.</span>
+        ) : (
+          <>You are signed in as {persona.name}. Only Alice can submit.</>
+        )}
+      </p>
     </aside>
   );
 }

@@ -65,7 +65,7 @@ export function TriageWireCard({
         </div>
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center gap-2">
+      <div className="mt-3 flex min-h-[1.5rem] flex-wrap items-center gap-2">
         <span
           className={`rounded-sm px-2 py-0.5 font-mono text-xs font-semibold ${
             transfer.riskScore >= 50
@@ -77,14 +77,16 @@ export function TriageWireCard({
         >
           Risk {transfer.riskScore}
         </span>
-        {transfer.approvalTier && (
-          <span className="rounded-sm bg-paper px-2 py-0.5 font-mono text-xs text-[#314556]">
-            {transfer.approvalTier}
-          </span>
-        )}
-        {transfer.requiresCallback && transfer.verifiedCallbackPhone && (
+        <span className="rounded-sm bg-paper px-2 py-0.5 font-mono text-xs text-[#314556]">
+          {transfer.approvalTier ?? "UNSCORED"}
+        </span>
+        {transfer.requiresCallback && transfer.verifiedCallbackPhone ? (
           <span className="rounded-sm bg-[#FBF3E0] px-2 py-0.5 font-mono text-xs text-[#8E5B10]">
             Call {transfer.verifiedCallbackPhone}
+          </span>
+        ) : (
+          <span className="rounded-sm bg-paper px-2 py-0.5 font-mono text-xs text-[#8AA0B2]">
+            No callback
           </span>
         )}
         {transfer.riskFlags.map((flag) => (
@@ -94,82 +96,89 @@ export function TriageWireCard({
         ))}
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center gap-2">
+      <div className="mt-3 space-y-2">
         {transfer.gates.length === 0 && (
-          <span className="text-xs text-[#4C6578]">Workflow scoring in progress…</span>
+          <p className="min-h-[2.75rem] text-xs leading-5 text-[#4C6578]">Workflow scoring in progress…</p>
         )}
         {transfer.gates.map((gate) => {
           const key = `${gate.gateType}:${gate.slot}`;
           const reason = gateBlockReason(persona, transfer, gate);
           const actionable = gate.status === "PENDING" && reason == null;
-          if (actionable) {
-            return (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setActiveGateKey(activeGateKey === key ? null : key)}
-                className="rounded-sm bg-release px-2.5 py-1 text-xs font-semibold text-white"
-              >
-                Quick-sign {gate.gateType} {gate.slot} ({roleLabel(gate.requiredRole)})
-              </button>
-            );
-          }
+          const expanded = selectedGate != null && `${selectedGate.gateType}:${selectedGate.slot}` === key;
           return (
-            <span key={key} className="rounded-sm bg-paper px-2 py-1 text-xs text-[#4C6578]">
-              {gate.gateType} {gate.slot} · {roleLabel(gate.requiredRole)} · {gate.status}
-              {reason && gate.status === "PENDING" ? ` · ${reason}` : ""}
-            </span>
+            <div key={key} className="min-w-0 rounded-sm border border-line bg-paper px-2.5 py-2">
+              <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+                <p className="font-mono text-[11px] text-[#4C6578]">
+                  {gate.gateType} {gate.slot} · {roleLabel(gate.requiredRole)} · {gate.status}
+                </p>
+                {actionable ? (
+                  <button
+                    type="button"
+                    onClick={() => setActiveGateKey(expanded ? null : key)}
+                    className="shrink-0 rounded-sm bg-release px-2.5 py-1 text-xs font-semibold text-white"
+                  >
+                    {expanded ? "Hide sign-off" : "Quick-sign"}
+                  </button>
+                ) : (
+                  <span className="invisible shrink-0 rounded-sm px-2.5 py-1 text-xs font-semibold">
+                    Quick-sign
+                  </span>
+                )}
+              </div>
+              <p className="mt-1 min-h-[2.5rem] text-xs leading-5 text-[#4C6578]">
+                {gate.status === "PENDING" && reason
+                  ? reason
+                  : gate.status === "PENDING" && actionable
+                    ? "Ready for your signature."
+                    : "No action required on this gate."}
+              </p>
+              {expanded && selectedGate && (
+                <div className="mt-2 border-t border-line pt-2">
+                  <label className="block text-xs font-semibold text-[#314556]">
+                    Verification / audit note
+                    <input
+                      value={notes}
+                      onChange={(event) => setNotes(event.target.value)}
+                      placeholder={
+                        selectedGate.gateType === "CALLBACK"
+                          ? "Confirmed amount & account with treasury contact on file"
+                          : "Verified invoice & PO match"
+                      }
+                      className="mt-1 block w-full rounded-sm border border-line bg-white px-2.5 py-1.5 text-base font-normal text-ink"
+                    />
+                  </label>
+                  <div className="mt-2.5 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      disabled={isSigning}
+                      onClick={() => submitDecision("APPROVE")}
+                      className="rounded-sm bg-release px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+                    >
+                      {selectedGate.gateType === "CALLBACK" ? "Mark callback verified" : "Approve gate"}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isSigning}
+                      onClick={() => submitDecision("REJECT")}
+                      className="rounded-sm bg-stamp px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+                    >
+                      Reject wire
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isSigning}
+                      onClick={() => setActiveGateKey(null)}
+                      className="rounded-sm border border-line bg-white px-3 py-1.5 text-xs font-semibold text-ink"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
           );
         })}
       </div>
-
-      {selectedGate && (
-        <div className="mt-3 rounded-sm border border-line bg-paper p-3">
-          <p className="font-mono text-xs font-semibold text-ink">
-            Inline Gate Sign-Off · {selectedGate.gateType} / {selectedGate.slot} as {persona.userId} (
-            {persona.role})
-          </p>
-          <label className="mt-2 block text-xs font-semibold text-[#314556]">
-            Verification / audit note
-            <input
-              value={notes}
-              onChange={(event) => setNotes(event.target.value)}
-              placeholder={
-                selectedGate.gateType === "CALLBACK"
-                  ? "Confirmed amount & account with treasury contact on file"
-                  : "Verified invoice & PO match"
-              }
-              className="mt-1 block w-full rounded-sm border border-line bg-white px-2.5 py-1.5 text-base font-normal text-ink"
-            />
-          </label>
-          <div className="mt-2.5 flex flex-wrap gap-2">
-            <button
-              type="button"
-              disabled={isSigning}
-              onClick={() => submitDecision("APPROVE")}
-              className="rounded-sm bg-release px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
-            >
-              {selectedGate.gateType === "CALLBACK" ? "Mark callback verified" : "Approve gate"}
-            </button>
-            <button
-              type="button"
-              disabled={isSigning}
-              onClick={() => submitDecision("REJECT")}
-              className="rounded-sm bg-stamp px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
-            >
-              Reject wire
-            </button>
-            <button
-              type="button"
-              disabled={isSigning}
-              onClick={() => setActiveGateKey(null)}
-              className="rounded-sm border border-line bg-white px-3 py-1.5 text-xs font-semibold text-ink"
-            >
-              Cancel
-            </button>
-          </div>
-        </div>
-      )}
     </article>
   );
 }
