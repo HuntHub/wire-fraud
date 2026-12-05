@@ -187,7 +187,8 @@ page.on("console", (msg) => {
 });
 
 async function cognitoLoginAs(user) {
-  await page.goto(webUrl, { waitUntil: "domcontentloaded" });
+  const bust = `${webUrl}${webUrl.includes("?") ? "&" : "?"}cb=${Date.now()}`;
+  await page.goto(bust, { waitUntil: "domcontentloaded" });
   const signOut = page.getByRole("button", { name: /Sign out/i });
   if (await signOut.count()) {
     await signOut.click();
