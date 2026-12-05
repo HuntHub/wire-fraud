@@ -116,27 +116,29 @@ export default function VendorsDirectoryV2(props: DeskSlotProps) {
                 <p className="break-words">{vendor.callbackContactName}</p>
                 <p className="font-mono text-xs break-all">{vendor.verifiedCallbackPhone}</p>
               </div>
-              <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 sm:justify-end">
+              <div className="flex min-w-0 flex-col gap-1.5 sm:items-end">
                 <p className="font-mono text-xs text-[#4C6578]">ABA {vendor.verifiedRoutingNumber}</p>
-                <RequireRole allow={["FINANCE_MANAGER", "CONTROLLER"]}>
-                  <button
-                    type="button"
-                    className="text-sm font-semibold text-fed underline"
-                    onClick={() => beginEdit(vendor)}
-                  >
-                    Edit
-                  </button>
-                </RequireRole>
-                <RequireRole allow={["FINANCE_MANAGER", "CONTROLLER"]}>
-                  <button
-                    type="button"
-                    className="text-sm font-semibold text-stamp underline disabled:opacity-60"
-                    disabled={deactivateMutation.isPending}
-                    onClick={() => deactivateMutation.mutate(vendor.vendorId)}
-                  >
-                    Deactivate
-                  </button>
-                </RequireRole>
+                <div className="flex flex-wrap gap-x-3 gap-y-1">
+                  <RequireRole allow={["FINANCE_MANAGER", "CONTROLLER"]}>
+                    <button
+                      type="button"
+                      className="text-sm font-semibold text-fed underline"
+                      onClick={() => beginEdit(vendor)}
+                    >
+                      Edit
+                    </button>
+                  </RequireRole>
+                  <RequireRole allow={["FINANCE_MANAGER", "CONTROLLER"]}>
+                    <button
+                      type="button"
+                      className="text-sm font-semibold text-stamp underline disabled:opacity-60"
+                      disabled={deactivateMutation.isPending}
+                      onClick={() => deactivateMutation.mutate(vendor.vendorId)}
+                    >
+                      Deactivate
+                    </button>
+                  </RequireRole>
+                </div>
               </div>
             </li>
           ))}

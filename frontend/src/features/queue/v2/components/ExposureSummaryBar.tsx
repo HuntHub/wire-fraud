@@ -45,21 +45,27 @@ export function ExposureSummaryBar({ persona, transfers }: ExposureSummaryBarPro
   return (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Queue v2 triage summary">
       <div className="rounded-sm bg-card px-4 py-3 shadow-slip ring-1 ring-line">
-        <p className="font-mono text-[11px] uppercase tracking-wider text-[#4C6578]">Open Wire Exposure</p>
+        <p className="font-mono text-[11px] uppercase leading-snug tracking-wide text-[#4C6578]">
+          Open Wire Exposure
+        </p>
         <p className="mt-1 font-mono text-xl font-semibold text-ink">{money(openExposure, "USD")}</p>
       </div>
       <div className="rounded-sm bg-card px-4 py-3 shadow-slip ring-1 ring-line">
-        <p className="font-mono text-[11px] uppercase tracking-wider text-[#4C6578]">
+        <p className="font-mono text-[11px] uppercase leading-snug tracking-wide text-[#4C6578]">
           Ready For {persona.name}
         </p>
         <p className="mt-1 font-mono text-xl font-semibold text-release">{actionableCount}</p>
       </div>
       <div className="rounded-sm bg-card px-4 py-3 shadow-slip ring-1 ring-line">
-        <p className="font-mono text-[11px] uppercase tracking-wider text-[#4C6578]">Callback Holds</p>
+        <p className="font-mono text-[11px] uppercase leading-snug tracking-wide text-[#4C6578]">
+          Callback Holds
+        </p>
         <p className="mt-1 font-mono text-xl font-semibold text-[#8E5B10]">{callbackHoldCount}</p>
       </div>
       <div className="rounded-sm bg-card px-4 py-3 shadow-slip ring-1 ring-line">
-        <p className="font-mono text-[11px] uppercase tracking-wider text-[#4C6578]">High-Risk Open (≥50)</p>
+        <p className="font-mono text-[11px] uppercase leading-snug tracking-wide text-[#4C6578]">
+          High-Risk Open (≥50)
+        </p>
         <p className="mt-1 font-mono text-xl font-semibold text-stamp">{highRiskOpenCount}</p>
       </div>
     </div>

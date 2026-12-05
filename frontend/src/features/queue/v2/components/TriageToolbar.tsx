@@ -53,28 +53,28 @@ export function TriageToolbar({
         </div>
       </div>
 
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-        <label className="text-xs font-semibold text-[#314556]" htmlFor="v2-sort">
+      <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-end">
+        <label className="block w-full min-w-0 text-xs font-semibold text-[#314556] sm:w-auto" htmlFor="v2-sort">
           Sort
           <select
             id="v2-sort"
             value={sortBy}
             onChange={(event) => onSortChange(event.target.value as TriageSort)}
-            className="mt-1 block rounded-sm border border-line bg-white px-2.5 py-1.5 text-base font-normal text-ink"
+            className="mt-1 block w-full min-w-0 rounded-sm border border-line bg-white px-2.5 py-1.5 text-base font-normal text-ink sm:min-w-[12rem]"
           >
             <option value="RISK_DESC">Highest risk first</option>
             <option value="AMOUNT_DESC">Largest amount first</option>
             <option value="NEWEST">Newest first</option>
           </select>
         </label>
-        <label className="text-xs font-semibold text-[#314556]" htmlFor="v2-search">
+        <label className="block w-full min-w-0 text-xs font-semibold text-[#314556] sm:w-auto" htmlFor="v2-search">
           Filter
           <input
             id="v2-search"
             value={query}
             onChange={(event) => onQueryChange(event.target.value)}
             placeholder="Vendor, flag, or wire id"
-            className="mt-1 block rounded-sm border border-line bg-white px-2.5 py-1.5 text-base font-normal text-ink"
+            className="mt-1 block w-full min-w-0 rounded-sm border border-line bg-white px-2.5 py-1.5 text-base font-normal text-ink sm:min-w-[14rem]"
           />
         </label>
       </div>

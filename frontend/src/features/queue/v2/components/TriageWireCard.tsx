@@ -41,8 +41,8 @@ export function TriageWireCard({
 
   return (
     <article className="rounded-sm bg-card p-4 shadow-slip ring-1 ring-line">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+      <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
           <div className="flex flex-wrap items-baseline gap-2">
             <h3 className="text-base font-semibold text-ink">{transfer.vendorName}</h3>
             <span className="font-mono text-sm font-semibold text-fed">
@@ -53,12 +53,12 @@ export function TriageWireCard({
             {transfer.transferId} · sender {transfer.submittedBy} · acct {transfer.accountNumberMasked}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <StatusStamp status={transfer.status} />
           <button
             type="button"
             onClick={() => onOpenDossier(transfer.transferId)}
-            className="rounded-sm border border-line bg-paper px-2.5 py-1 text-xs font-semibold text-ink"
+            className="shrink-0 rounded-sm border border-line bg-paper px-2.5 py-1 text-xs font-semibold text-ink"
           >
             Full dossier
           </button>
