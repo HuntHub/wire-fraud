@@ -81,17 +81,17 @@ export function DeskShell() {
   }
 
   return (
-    <div className="min-h-screen text-ink">
+    <div className="min-h-screen min-w-0 overflow-x-clip text-ink">
       <header className="bg-deep text-[#D5E4F2]">
-        <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-4 md:px-6">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div>
+        <div className="mx-auto flex w-full min-w-0 max-w-6xl flex-col gap-4 px-4 py-4 md:px-6">
+          <div className="flex min-w-0 flex-wrap items-end justify-between gap-3">
+            <div className="min-w-0">
               <p className="font-mono text-[11px] tracking-[0.28em] text-[#8FB4D4]">WIRE DESK</p>
-              <h1 className="text-2xl font-semibold tracking-tight text-white">
+              <h1 className="text-xl font-semibold tracking-tight text-white sm:text-2xl">
                 Nothing moves on one signature.
               </h1>
             </div>
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex min-w-0 flex-wrap items-center gap-2.5">
               {multiVersionSlots.map(({ feature, versions }) => {
                 const activeVersion =
                   resolveFeatureVersion(feature, versions, activeFlags) ?? versions[0];
@@ -116,7 +116,7 @@ export function DeskShell() {
               {cognito.enabled && cognito.session && (
                 <button
                   type="button"
-                  className="rounded-sm border border-[#35597A] px-2.5 py-1 font-mono text-[11px] tracking-wider text-[#A9C6DE]"
+                  className="max-w-full truncate rounded-sm border border-[#35597A] px-2.5 py-1 font-mono text-[11px] tracking-wider text-[#A9C6DE]"
                   onClick={() => cognito.logout()}
                 >
                   Sign out ({cognito.session.username})
@@ -144,7 +144,11 @@ export function DeskShell() {
               );
             })}
           </div>
-          <div className="flex gap-2 overflow-x-auto pb-1" role="radiogroup" aria-label="Operator">
+          <div
+            className="flex min-w-0 gap-2 overflow-x-auto overscroll-x-contain pb-1 [-webkit-overflow-scrolling:touch]"
+            role="radiogroup"
+            aria-label="Operator"
+          >
             {PERSONAS.map((candidate) => {
               const active = candidate.userId === persona.userId;
               return (
@@ -154,13 +158,13 @@ export function DeskShell() {
                   role="radio"
                   aria-checked={active}
                   onClick={() => setPersona(candidate)}
-                  className={`min-w-[11rem] rounded-sm border px-3 py-2 text-left ${
+                  className={`w-[9.75rem] shrink-0 rounded-sm border px-3 py-2 text-left sm:w-[11rem] ${
                     active
                       ? "border-[#F4C56D] bg-[#1C4E7D] text-white"
                       : "border-[#35597A] bg-transparent text-[#D5E4F2]"
                   }`}
                 >
-                  <span className="block font-mono text-[11px] tracking-wider">
+                  <span className="block truncate font-mono text-[11px] tracking-wider">
                     :: {candidate.userId} :: {candidate.role}
                   </span>
                   <span className="mt-1 block text-sm">{candidate.name}</span>
@@ -172,7 +176,7 @@ export function DeskShell() {
         </div>
       </header>
 
-      <div className="mx-auto max-w-6xl px-4 py-5 md:px-6">
+      <div className="mx-auto w-full min-w-0 max-w-6xl px-4 py-5 md:px-6">
         <p className="max-w-3xl text-sm leading-6 text-[#314556]">
           A wire stays here until someone other than the sender signs. High-risk wires wait for a
           phone call to the number already on file.
@@ -194,7 +198,7 @@ export function DeskShell() {
             </button>
           ))}
         </nav>
-        <main className="mt-5">
+        <main className="mt-5 min-w-0">
           <FeatureSlot
             feature={view}
             selectedTransferId={selectedTransferId}

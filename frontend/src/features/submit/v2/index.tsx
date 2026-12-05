@@ -165,7 +165,7 @@ export default function SubmitWireFeatureV2({ onStageTransfer, onOpenDossier }: 
         {bankEdited && (
           <p className="mt-3 text-sm text-hold">Edited bank details are scored as a change against the verified profile.</p>
         )}
-        <p className="mt-4 font-mono text-xs text-[#4C6578]">Idempotency key {idempotencyKey}</p>
+        <p className="mt-4 break-all font-mono text-xs text-[#4C6578]">Idempotency key {idempotencyKey}</p>
         {activeError && (
           <p className="mt-3 text-sm text-stamp" role="alert">
             {activeError}

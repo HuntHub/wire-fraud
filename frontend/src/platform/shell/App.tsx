@@ -25,7 +25,7 @@ function AuthGate({ children }: { children: ReactNode }) {
   }
   if (!auth.session) {
     return (
-      <main className="mx-auto flex min-h-screen max-w-lg flex-col justify-center gap-4 p-8">
+      <main className="mx-auto flex min-h-screen w-full min-w-0 max-w-lg flex-col justify-center gap-4 p-6 sm:p-8">
         <h1 className="text-2xl font-semibold">Wire Desk</h1>
         <p className="text-sm text-[#314556]">
           Sign in with Cognito to reach the hosted API. Anonymous callers cannot start Step Functions workflows.

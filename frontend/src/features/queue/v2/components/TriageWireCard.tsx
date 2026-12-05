@@ -49,7 +49,7 @@ export function TriageWireCard({
               {money(transfer.amount, transfer.currency)}
             </span>
           </div>
-          <p className="mt-0.5 font-mono text-[11px] text-[#4C6578]">
+          <p className="mt-0.5 break-all font-mono text-[11px] text-[#4C6578]">
             {transfer.transferId} · sender {transfer.submittedBy} · acct {transfer.accountNumberMasked}
           </p>
         </div>

@@ -79,7 +79,7 @@ export function SubmissionGuide({
       {result && (
         <div className="mt-4 border border-line bg-white p-3">
           <p className="font-mono text-xs text-[#4C6578]">{duplicate ? "Same wire returned" : "Wire accepted"}</p>
-          <p className="mt-1 font-mono text-sm">{result.transferId}</p>
+          <p className="mt-1 break-all font-mono text-sm">{result.transferId}</p>
           <p className="mt-1 text-sm">
             {money(result.amount, result.currency)} · {result.status}
           </p>
