@@ -5,6 +5,7 @@ import { useCognitoAuth } from "../auth/CognitoAuthContext";
 import { usePersona } from "../auth/PersonaContext";
 import { useTenant } from "../auth/TenantContext";
 import { useActiveFlags, useFeatureVersionSelector } from "../flags/FlagContext";
+import { canAccessFeature, defaultFeatureForRole } from "../rbac/deskCapabilities";
 import {
   FeatureSlot,
   listRegisteredFeatures,
@@ -50,16 +51,23 @@ export function DeskShell() {
       .filter((entry) => !coreIds.has(entry.feature))
       .sort((left, right) => left.feature.localeCompare(right.feature))
       .map((entry) => ({ id: entry.feature, label: formatFeatureLabel(entry.feature) }));
-    return [...core, ...extras];
-  }, [registeredFeatures]);
+    return [...core, ...extras].filter((item) => canAccessFeature(persona.role, item.id));
+  }, [persona.role, registeredFeatures]);
 
   const multiVersionSlots = useMemo(
-    () => registeredFeatures.filter((entry) => entry.versions.length > 1),
-    [registeredFeatures],
+    () =>
+      registeredFeatures.filter(
+        (entry) => entry.versions.length > 1 && canAccessFeature(persona.role, entry.feature),
+      ),
+    [persona.role, registeredFeatures],
   );
 
-  const [view, setView] = useState<FeatureName>("submit");
+  const [requestedView, setRequestedView] = useState<FeatureName | null>(null);
   const [selectedTransferId, setSelectedTransferId] = useState<string | null>(null);
+  const view =
+    requestedView !== null && canAccessFeature(persona.role, requestedView)
+      ? requestedView
+      : defaultFeatureForRole(persona.role);
 
   const { data: clock = nyClock(new Date()) } = useQuery({
     queryKey: ["ny-clock"],
@@ -69,7 +77,7 @@ export function DeskShell() {
 
   function openDossier(id: string) {
     setSelectedTransferId(id);
-    setView("dossier");
+    setRequestedView("dossier");
   }
 
   function cycleSlotVersion(feature: FeatureName, versions: ReadonlyArray<VersionKey>) {
@@ -197,7 +205,7 @@ export function DeskShell() {
               key={id}
               type="button"
               disabled={id === "dossier" && !selectedTransferId}
-              onClick={() => setView(id)}
+              onClick={() => setRequestedView(id)}
               className={`rounded-sm px-3 py-2 text-sm font-semibold ring-1 ${
                 view === id
                   ? "bg-fed text-white ring-fed"
@@ -209,12 +217,18 @@ export function DeskShell() {
           ))}
         </nav>
         <main className="mt-5 min-w-0">
-          <FeatureSlot
-            feature={view}
-            selectedTransferId={selectedTransferId}
-            onStageTransfer={setSelectedTransferId}
-            onOpenDossier={openDossier}
-          />
+          {canAccessFeature(persona.role, view) ? (
+            <FeatureSlot
+              feature={view}
+              selectedTransferId={selectedTransferId}
+              onStageTransfer={setSelectedTransferId}
+              onOpenDossier={openDossier}
+            />
+          ) : (
+            <p className="text-sm text-[#314556]" role="status">
+              This desk view is not available for your role.
+            </p>
+          )}
         </main>
       </div>
     </div>
