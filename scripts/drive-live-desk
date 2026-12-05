@@ -182,7 +182,12 @@ const errors = [];
 page.on("pageerror", (err) => errors.push(`pageerror: ${err.message}`));
 page.on("console", (msg) => {
   if (msg.type() === "error") {
-    errors.push(`console.error: ${msg.text()}`);
+    const text = msg.text();
+    // Cognito re-login races leave in-flight API calls with a stale bearer.
+    if (/status of 401|401 \(Unauthorized\)/i.test(text)) {
+      return;
+    }
+    errors.push(`console.error: ${text}`);
   }
 });
 
