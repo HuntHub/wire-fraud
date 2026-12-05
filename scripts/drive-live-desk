@@ -171,7 +171,8 @@ const amount = process.env.AMOUNT;
 const username = process.env.LIVE_DESK_USER;
 const password = process.env.LIVE_DESK_PASSWORD;
 
-const tenantButtonName = tenantId === "harbor" ? /Harbor Fund/i : /Northstar Capital/i;
+const tenantLabel = tenantId === "harbor" ? "Harbor Fund" : "Northstar Capital";
+const vendorLabel = tenantId === "harbor" ? "Harbor Custody LLC" : "Acme Capital LP";
 
 const browser = await chromium.launch();
 const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -218,24 +219,23 @@ async function cognitoLoginAs(user) {
 }
 
 async function selectTenant() {
-  const button = page.getByRole("button", { name: tenantButtonName });
+  const button = page.getByRole("button", { name: tenantLabel, exact: true });
   await button.waitFor({ timeout: 15000 });
   await button.click();
   await page.waitForFunction(
-    (name) => {
-      const match = [...document.querySelectorAll("button")].find((el) => name.test(el.textContent ?? ""));
+    (label) => {
+      const match = [...document.querySelectorAll("button")].find((el) => (el.textContent ?? "").trim() === label);
       return Boolean(match && match.className.includes("border-[#F4C56D]"));
     },
-    tenantButtonName,
+    tenantLabel,
     { timeout: 15000 },
   );
 }
 
 async function submitWire(wireAmount) {
   await page.getByRole("button", { name: "Submit", exact: true }).click();
-  const vendorName = tenantId === "harbor" ? "Harbor Custody LLC" : "Acme Capital LP";
-  await page.locator("#vendor option", { hasText: vendorName }).waitFor({ state: "attached", timeout: 30000 });
-  await page.locator("#vendor").selectOption({ label: vendorName });
+  await page.locator("#vendor option", { hasText: vendorLabel }).waitFor({ state: "attached", timeout: 45000 });
+  await page.locator("#vendor").selectOption({ label: vendorLabel });
   await page.fill("#amount", wireAmount);
   await page.getByRole("button", { name: "Submit wire" }).click();
   await page.getByText("Wire accepted").waitFor({ timeout: 60000 });
