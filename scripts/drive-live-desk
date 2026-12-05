@@ -195,10 +195,10 @@ async function cognitoLoginAs(user) {
   const signIn = page.getByRole("button", { name: /Sign in with Cognito/i });
   await signIn.waitFor({ timeout: 30000 });
   await signIn.click();
-  await page.getByRole("textbox", { name: /Username/i }).waitFor({ timeout: 30000 });
-  await page.getByRole("textbox", { name: /Username/i }).fill(user);
-  await page.locator('input[type="password"]').fill(password);
-  await page.locator('input[type="submit"]').click();
+  await page.getByRole("textbox", { name: /Username/i }).first().waitFor({ timeout: 30000 });
+  await page.getByRole("textbox", { name: /Username/i }).first().fill(user);
+  await page.locator("#signInFormPassword").fill(password);
+  await page.locator('input[type="submit"]').first().click();
   // First-login password challenge (should be rare after terraform permanent password).
   const newPassword = page.getByRole("textbox", { name: /New Password/i });
   if (await newPassword.count()) {
