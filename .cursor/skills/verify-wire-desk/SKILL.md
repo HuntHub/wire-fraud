@@ -1,13 +1,36 @@
 ---
 name: verify-wire-desk
-description: Launch the local Wire Desk (@Profile("local") API + Vite), drive Submit/Queue/Dossier the way an operator would, and capture Playwright proof under .artifacts/. Use when proving UI or HTTP/workflow behavior, after feature-slice changes, or before claiming a wire approval path works.
+description: Launch the local Wire Desk (@Profile("local") API + Vite) or drive the live CloudFront desk, capture Playwright proof under .artifacts/. Use when proving UI or HTTP/workflow behavior, after feature-slice changes, or before claiming a wire approval path works.
 ---
 
 # Verify Wire Desk
 
 Empirical proof for the Multi-Party Wire & Payment Approval Engine. Prefer this skill over hand-waving screenshots or unit tests alone when the user-visible desk or `/api/v1/*` workflow changes.
 
-## Launch
+## Local vs live (two lanes)
+
+| Lane | Command | Touches |
+| --- | --- | --- |
+| **Local proof** | `./scripts/verify-ui` | In-memory repo + `LocalStepFunctionsGateway` only. No Cognito, Dynamo, or AWS SFN. |
+| **Live drive** | `./scripts/drive-live-desk` | Cognito + CloudFront + real API/Dynamo/Step Functions. Populates live tables. |
+
+Never point local Vite at the AWS API for “proof.” Never run live drive without `WIRE_DESK_LIVE=1` and `--yes`.
+
+### Live drive
+
+```bash
+WIRE_DESK_LIVE=1 \
+LIVE_DESK_USER=desk-operator \
+LIVE_DESK_PASSWORD='…' \
+  ./scripts/drive-live-desk --yes \
+  --scenario dual \
+  --tenant harbor \
+  --amount 10000000.00
+```
+
+Resolves `desk_url` from `terraform output` (or `--desk-url` / `LIVE_DESK_URL`). Writes `.artifacts/live-<epoch>-…/` including `run.json` (`transferId`, tenant, `GSI1PK`, final status). Scenarios: `dual` (default), `happy`, `reject`.
+
+## Launch (local)
 
 From the repo root:
 
@@ -80,7 +103,9 @@ Stable UI handles (from the desk):
 
 | Command | Purpose |
 | --- | --- |
-| `./scripts/verify-ui` | Launch local stack + Playwright operator journey |
+| `./scripts/verify-ui` | Launch **local** stack + Playwright operator journey (no AWS) |
+| `./scripts/probe-policy-packs` | Local Harbor vs Northstar pack divergence (API `/api/v2` + `?flags=submit_v2` UI) |
+| `./scripts/drive-live-desk` | Playwright against **live** desk (gated; writes real Dynamo/SFN) |
 | `./scripts/verify` | Frontend lint/types/depcruise + backend tests + Terraform validate |
 | `./scripts/verify-feature <slice>/v<N>` | Slice-scoped static/isolation gate |
 

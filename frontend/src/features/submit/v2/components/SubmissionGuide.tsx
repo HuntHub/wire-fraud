@@ -1,6 +1,8 @@
 import { RequireRole } from "../../../../platform/rbac/RequireRole";
+import { useTenant } from "../../../../platform/auth/TenantContext";
 import { money } from "../../../../shared/domain/eligibility";
 import type { Persona, Transfer } from "../../../../shared/domain/types";
+import { policyPackFor } from "../policyPacks";
 
 type SubmissionGuideProps = {
   persona: Persona;
@@ -12,19 +14,29 @@ type SubmissionGuideProps = {
   onOpenDossier: (id: string) => void;
 };
 
-function previewFlags(amountRaw: string, bankEdited: boolean, isNewVendor: boolean): string[] {
+function previewFlags(
+  amountRaw: string,
+  bankEdited: boolean,
+  isNewVendor: boolean,
+  highValue: number,
+  mediumValue: number,
+): string[] {
   const flags: string[] = [];
   const amount = Number.parseFloat(amountRaw);
   if (isNewVendor) flags.push("NEW_BENEFICIARY");
   if (bankEdited) flags.push("BANK_DETAILS_CHANGED");
-  if (Number.isFinite(amount) && amount > 100_000) flags.push("HIGH_VALUE_OVER_100K");
-  else if (Number.isFinite(amount) && amount >= 25_000) flags.push("MEDIUM_VALUE_25K_100K");
+  if (Number.isFinite(amount) && amount > highValue) flags.push("HIGH_VALUE");
+  else if (Number.isFinite(amount) && amount >= mediumValue) flags.push("MEDIUM_VALUE");
   const hour = new Date().getHours();
   const day = new Date().getDay();
   if (day === 0 || day === 6 || hour < 8 || hour >= 18) {
     flags.push("AFTER_HOURS_SUBMISSION");
   }
   return flags;
+}
+
+function formatUsd(n: number): string {
+  return n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 }
 
 export function SubmissionGuide({
@@ -36,13 +48,15 @@ export function SubmissionGuide({
   isNewVendor,
   onOpenDossier,
 }: SubmissionGuideProps) {
-  const flags = previewFlags(amount, bankEdited, isNewVendor);
+  const { tenant } = useTenant();
+  const pack = policyPackFor(tenant.id);
+  const flags = previewFlags(amount, bankEdited, isNewVendor, pack.highValue, pack.mediumValue);
 
   return (
     <aside className="rounded-sm bg-card p-5 ring-1 ring-line">
       <h2 className="text-lg font-semibold">Live risk preview</h2>
       <p className="mt-1 text-sm text-[#4C6578]">
-        Estimated flags before submit (server score is authoritative).
+        {tenant.name} pack — estimated flags before submit (server score is authoritative).
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
         {flags.length === 0 && <span className="text-xs text-[#4C6578]">No elevated flags yet.</span>}
@@ -53,9 +67,14 @@ export function SubmissionGuide({
         ))}
       </div>
       <ul className="mt-4 space-y-2 text-sm leading-6 text-[#314556]">
-        <li>Under $25,000 to an unchanged known vendor stays with Carol.</li>
-        <li>$25,000 to $100,000 goes to Carol, then Dave.</li>
-        <li>Over $100,000, a new vendor, or changed bank details waits for Bob’s callback, then Dave and Eve together.</li>
+        <li>Under {formatUsd(pack.mediumValue)} to an unchanged known vendor stays with Carol.</li>
+        <li>
+          {formatUsd(pack.mediumValue)} to {formatUsd(pack.highValue)} goes to Carol, then Dave.
+        </li>
+        <li>
+          Over {formatUsd(pack.highValue)}, a new vendor, or changed bank details waits for Bob’s callback, then Dave and
+          Eve together.
+        </li>
       </ul>
       {result && (
         <div className="mt-4 border border-line bg-white p-3">

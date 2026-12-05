@@ -10,7 +10,7 @@ export function createTransfer(
   draft: WireDraft,
   idempotencyKey: string,
 ): Promise<Transfer> {
-  return apiRequest(persona, "/api/v1/transfers", {
+  return apiRequest(persona, "/api/v2/transfers", {
     method: "POST",
     headers: { "idempotency-key": idempotencyKey },
     body: JSON.stringify({

@@ -8,13 +8,14 @@
 | **Transfer Queue** | `v2` (default; `v1` retired) | `queue/v2/` (`QueueFeatureV2`) | Uses `transfers.v1` | Uses `transfers/v1` | — |
 | **Wire Dossier** | `v1` (default), `v2` (flagged) | `dossier/v1/`, `dossier/v2/` (gate timeline first) | Uses `transfers.v1` | Uses `transfers/v1` | `dossier_v2` |
 | **Vendor Directory UI** | `v1` | `vendors/v1/` | `vendors/v2` API (seed/list) | `vendors/v2` routes | — |
-| **Transfers Engine** | `v1` (default API), `v2` (side-by-side) | Consumed via `/api/v1/transfers*` (desk) / `/api/v2/transfers*` | `transfers/v1/`, `transfers/v2/` (`RiskPolicy`, 24h waits) | `transfers/v1/`, `transfers/v2/` | `STATE_MACHINE_ARN_V1` / `V2` |
+| **Transfers Engine** | `v1` (default API), `v2` (side-by-side) | Consumed via `/api/v1/transfers*` (desk) / `/api/v2/transfers*` | `transfers/v1/`, `transfers/v2/` (`TenantPolicyPacks` / `RiskPolicy`, 24h waits) | `transfers/v1/`, `transfers/v2/` | `STATE_MACHINE_ARN_V1` / `V2` |
 | **Vendor Directory API** | `v1` + `v2` | — | `vendors/v1/`, `vendors/v2/` (+ Harbor Custody seed) | `vendors/v1/`, `vendors/v2/` | `/api/v1\|v2/vendors*` |
 
 ## Shared & Platform Foundations
 - **Frontend Shared (`frontend/src/shared/`):** `domain/types.ts`, `domain/eligibility.ts`, `ui/{StatusStamp,FormField,DetailItem,Skeleton}.tsx`.
 - **Frontend Platform (`frontend/src/platform/`):** `api/httpClient.ts`, `auth/{PersonaContext,TenantContext,CognitoAuthContext,cognitoSession}`, `rbac/RequireRole.tsx`, `flags/FlagContext.tsx`, `shell/{DeskShell,FeatureSlot,App}.tsx`.
 - **Multi-tenant desk (phase 1):** Desk callers send `X-Tenant-Id` (`northstar` = Northstar Capital, `harbor` = Harbor Fund). `transfers/v1` list/get/create/decide are tenant-isolated; workers load by transfer id without tenant scope.
+- **Policy packs (transfers/v2):** `TenantPolicyPacks` — Northstar medium ≥$20k / high >$100k; Harbor medium ≥$10k / high >$50k. Scoring uses `findTenantId`; submit v2 preview mirrors packs.
 - **Backend Shared (`com.wireapproval.shared`):** `domain/*` records/enums, `crypto/{AccountFingerprint,HashChainService,Timestamps}`, `error/*`.
 - **Backend Platform (`com.wireapproval.platform`):** `runtime/{WireApprovalApplication,StreamLambdaHandler}`, `identity/{RequestIdentityResolver,TenantScope,BearerIdentityClaimsParser,CognitoJwtClaimsParser}`, `web/{TenantScopeFilter,ApiExceptionHandler,LocalHealthController,LocalAuditArchiveController}`, `persistence/{WireApprovalRepository,DynamoWireApprovalRepository,InMemoryWireApprovalRepository,TenantIsolation}`, `integrations/{StepFunctionsGateway,AwsStepFunctionsGateway,VendorDirectoryGateway,VersionedGatewaySelector,StepFunctionsArnResolver}`, `archiver/AuditStreamArchiverHandler`, `config/PlatformConfig`.
 - **Infra Platform (`infra/*.tf`):** `dynamodb.tf`, `s3.tf`, `frontend_hosting.tf` (S3+CloudFront desk), `cognito.tf` (User Pool + JWT authorizer), `archiver.tf`, `api_gateway.tf` (`STATE_MACHINE_ARN_PREFIX*`), `moved.tf`.

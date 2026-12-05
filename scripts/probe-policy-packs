@@ -1,0 +1,157 @@
+#!/usr/bin/env bash
+# Local-only: prove Harbor vs Northstar packs on submit_v2 UI + /api/v2 scoring.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+
+API_PORT="${API_PORT:-18081}"
+WEB_PORT="${WEB_PORT:-15174}"
+ARTIFACT_DIR="$ROOT/.artifacts/policy-packs-$(date +%s)"
+mkdir -p "$ARTIFACT_DIR"
+
+resolve_java_21() {
+  if java -version 2>&1 | grep -q '"21\.'; then return; fi
+  if command -v brew >/dev/null 2>&1; then
+    local brew_java
+    brew_java="$(brew --prefix openjdk@21 2>/dev/null)/libexec/openjdk.jdk/Contents/Home"
+    if [[ -x "$brew_java/bin/java" ]]; then
+      export JAVA_HOME="$brew_java"
+      export PATH="$JAVA_HOME/bin:$PATH"
+      return
+    fi
+  fi
+  echo "ERROR: Java 21 required" >&2
+  exit 1
+}
+resolve_java_21
+
+cleanup() {
+  [[ -n "${API_PID:-}" ]] && kill "$API_PID" 2>/dev/null || true
+  [[ -n "${WEB_PID:-}" ]] && kill "$WEB_PID" 2>/dev/null || true
+}
+trap cleanup EXIT
+
+mvn -B -q -f backend/pom.xml compile
+SPRING_PROFILES_ACTIVE=local SERVER_PORT="$API_PORT" \
+  mvn -B -f backend/pom.xml spring-boot:run \
+  -Dspring-boot.run.main-class=com.wireapproval.platform.runtime.WireApprovalApplication \
+  >"$ARTIFACT_DIR/api.log" 2>&1 &
+API_PID=$!
+
+(
+  cd frontend
+  VITE_API_BASE_URL="http://127.0.0.1:$API_PORT" \
+    npx vite --host 127.0.0.1 --port "$WEB_PORT" --strictPort \
+    >"$ARTIFACT_DIR/web.log" 2>&1
+) &
+WEB_PID=$!
+
+READY=0
+for _ in {1..90}; do
+  if curl -sf "http://127.0.0.1:$API_PORT/health" >/dev/null && curl -sf "http://127.0.0.1:$WEB_PORT" >/dev/null; then
+    READY=1
+    break
+  fi
+  sleep 0.5
+done
+if [[ "$READY" -ne 1 ]]; then
+  echo "ERROR: local stack not ready. See $ARTIFACT_DIR" >&2
+  exit 1
+fi
+
+PROFILE="$(curl -sf "http://127.0.0.1:$API_PORT/health" | python3 -c 'import sys,json; print(json.load(sys.stdin).get("profile",""))')"
+if [[ "$PROFILE" != "local" ]]; then
+  echo "ERROR: expected local profile, got $PROFILE" >&2
+  exit 1
+fi
+
+seed() {
+  local tenant="$1"
+  curl -sf -X POST "http://127.0.0.1:$API_PORT/api/v1/vendors/seed" \
+    -H "content-type: application/json" \
+    -H "x-user-id: alice" \
+    -H "x-user-role: SUBMITTER" \
+    -H "x-tenant-id: $tenant" >/dev/null
+}
+
+submit_and_wait_score() {
+  local tenant="$1"
+  local amount="$2"
+  local key
+  key="$(uuidgen | tr '[:upper:]' '[:lower:]')"
+  seed "$tenant"
+  local body
+  body="$(curl -sf -X POST "http://127.0.0.1:$API_PORT/api/v2/transfers" \
+    -H "content-type: application/json" \
+    -H "x-user-id: alice" \
+    -H "x-user-role: SUBMITTER" \
+    -H "x-tenant-id: $tenant" \
+    -H "idempotency-key: $key" \
+    -d "{\"vendorId\":\"acme-capital\",\"vendorName\":\"Acme Capital LP\",\"amount\":$amount,\"currency\":\"USD\",\"routingNumber\":\"021000021\",\"accountNumber\":\"1002003001\"}")"
+  local id
+  id="$(python3 -c 'import sys,json; print(json.load(sys.stdin)["transferId"])' <<<"$body")"
+  local status="" flags="" tier=""
+  for _ in {1..40}; do
+    local graph
+    graph="$(curl -sf "http://127.0.0.1:$API_PORT/api/v2/transfers/$id" \
+      -H "x-user-id: alice" \
+      -H "x-user-role: SUBMITTER" \
+      -H "x-tenant-id: $tenant")"
+    status="$(python3 -c 'import sys,json; t=json.load(sys.stdin); print(t.get("status",""))' <<<"$graph")"
+    flags="$(python3 -c 'import sys,json; t=json.load(sys.stdin); print(",".join(t.get("riskFlags") or []))' <<<"$graph")"
+    tier="$(python3 -c 'import sys,json; t=json.load(sys.stdin); print(t.get("approvalTier") or "")' <<<"$graph")"
+    if [[ "$status" != "INITIATED" && -n "$tier" ]]; then
+      break
+    fi
+    sleep 0.25
+  done
+  printf '%s\n' "$id|$status|$flags|$tier"
+}
+
+echo "API probe: \$15k Harbor vs Northstar"
+HARBOR="$(submit_and_wait_score harbor 15000)"
+NORTH="$(submit_and_wait_score northstar 15000)"
+echo "  harbor:    $HARBOR"
+echo "  northstar: $NORTH"
+
+python3 - <<PY
+harbor = "$HARBOR".split("|")
+north = "$NORTH".split("|")
+assert "MEDIUM_VALUE" in harbor[2], harbor
+assert harbor[3] == "DUAL_SEQUENTIAL", harbor
+assert "MEDIUM_VALUE" not in north[2], north
+assert north[3] in ("SINGLE", ""), north
+print("API pack divergence OK")
+PY
+
+(
+  cd frontend
+  ARTIFACT_DIR="$ARTIFACT_DIR" WEB_URL="http://127.0.0.1:$WEB_PORT/?flags=submit_v2" node --input-type=module <<'EOF'
+import { chromium } from "playwright";
+import path from "node:path";
+import fs from "node:fs";
+
+const artifactDir = process.env.ARTIFACT_DIR;
+const webUrl = process.env.WEB_URL;
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+await page.goto(webUrl, { waitUntil: "networkidle" });
+await page.getByRole("radio", { name: /alice.*SUBMITTER/i }).waitFor();
+
+await page.getByRole("button", { name: /Harbor Fund/i }).click();
+await page.getByText(/Harbor Fund pack/i).waitFor({ timeout: 15000 });
+await page.getByText(/Under \$10,000/i).waitFor();
+await page.screenshot({ path: path.join(artifactDir, "01-harbor-pack.png"), fullPage: true });
+
+await page.getByRole("button", { name: /Northstar Capital/i }).click();
+await page.getByText(/Northstar Capital pack/i).waitFor({ timeout: 15000 });
+await page.getByText(/Under \$20,000/i).waitFor();
+await page.screenshot({ path: path.join(artifactDir, "02-northstar-pack.png"), fullPage: true });
+
+fs.writeFileSync(path.join(artifactDir, "run.json"), JSON.stringify({ ok: true, webUrl }, null, 2));
+await browser.close();
+console.log("UI pack preview OK");
+EOF
+)
+
+echo "Policy pack probe passed. Artifacts: $ARTIFACT_DIR"

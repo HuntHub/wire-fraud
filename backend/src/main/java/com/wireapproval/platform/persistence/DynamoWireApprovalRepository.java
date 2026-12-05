@@ -87,6 +87,11 @@ public class DynamoWireApprovalRepository implements WireApprovalRepository {
     }
 
     @Override
+    public Optional<String> findTenantId(String transferId) {
+        return getItem(pk(transferId), "METADATA").map(item -> str(item, "tenantId")).filter(id -> id != null && !id.isBlank());
+    }
+
+    @Override
     public TransferGraph loadGraph(String transferId) {
         List<Map<String, AttributeValue>> items = queryPartition(pk(transferId));
         Transfer transfer = null;

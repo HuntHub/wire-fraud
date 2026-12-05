@@ -12,17 +12,22 @@ import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
 
 public class RiskScoringService {
     public static final ZoneId NEW_YORK = ZoneId.of("America/New_York");
-    private final RiskPolicy policy;
+    private final Function<String, RiskPolicy> policyForTenant;
 
     public RiskScoringService() {
-        this(RiskPolicy.defaults());
+        this(TenantPolicyPacks::forTenant);
     }
 
     public RiskScoringService(RiskPolicy policy) {
-        this.policy = policy;
+        this(tenantId -> policy);
+    }
+
+    public RiskScoringService(Function<String, RiskPolicy> policyForTenant) {
+        this.policyForTenant = policyForTenant;
     }
 
     public RiskAssessment score(
@@ -30,8 +35,10 @@ public class RiskScoringService {
             String routingNumber,
             String accountHash,
             Instant submittedAt,
-            VendorProfile vendor
+            VendorProfile vendor,
+            String tenantId
     ) {
+        RiskPolicy policy = policyForTenant.apply(tenantId);
         int score = 0;
         List<String> flags = new ArrayList<>();
         boolean requiresCallback = false;
@@ -49,14 +56,14 @@ public class RiskScoringService {
 
         if (amount.compareTo(policy.highValue()) > 0) {
             score += policy.highValuePoints();
-            flags.add("HIGH_VALUE_OVER_100K");
+            flags.add("HIGH_VALUE");
             requiresCallback = true;
         } else if (amount.compareTo(policy.mediumValue()) >= 0) {
             score += policy.mediumValuePoints();
-            flags.add("MEDIUM_VALUE_20K_100K");
+            flags.add("MEDIUM_VALUE");
         }
 
-        if (isAfterHours(submittedAt)) {
+        if (isAfterHours(submittedAt, policy)) {
             score += policy.afterHoursPoints();
             flags.add("AFTER_HOURS_SUBMISSION");
         }
@@ -73,6 +80,10 @@ public class RiskScoringService {
     }
 
     public boolean isAfterHours(Instant submittedAt) {
+        return isAfterHours(submittedAt, TenantPolicyPacks.northstar());
+    }
+
+    private boolean isAfterHours(Instant submittedAt, RiskPolicy policy) {
         ZonedDateTime local = submittedAt.atZone(NEW_YORK);
         DayOfWeek day = local.getDayOfWeek();
         if (day == DayOfWeek.SATURDAY || day == DayOfWeek.SUNDAY) {

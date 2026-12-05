@@ -60,6 +60,11 @@ public class InMemoryWireApprovalRepository implements WireApprovalRepository {
     }
 
     @Override
+    public synchronized Optional<String> findTenantId(String transferId) {
+        return Optional.ofNullable(tenantByTransferId.get(transferId));
+    }
+
+    @Override
     public synchronized TransferGraph loadGraph(String transferId) {
         Transfer transfer = transfers.get(transferId);
         if (transfer == null) {

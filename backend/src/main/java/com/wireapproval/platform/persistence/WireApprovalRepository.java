@@ -18,6 +18,9 @@ public interface WireApprovalRepository {
 
     Optional<Transfer> findTransfer(String transferId);
 
+    /** Owning tenant for a transfer; empty when unknown / legacy rows. */
+    Optional<String> findTenantId(String transferId);
+
     TransferGraph loadGraph(String transferId);
 
     List<Transfer> listTransfers();

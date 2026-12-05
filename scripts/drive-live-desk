@@ -1,0 +1,354 @@
+#!/usr/bin/env bash
+# Drive the *live* CloudFront desk (Cognito + real Dynamo + Step Functions).
+# Never confused with ./scripts/verify-ui (local-only, in-memory).
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+
+SCENARIO="dual"
+TENANT="harbor"
+AMOUNT=""
+YES=0
+DESK_URL="${LIVE_DESK_URL:-}"
+
+usage() {
+  cat <<'EOF'
+Usage: WIRE_DESK_LIVE=1 LIVE_DESK_USER=... LIVE_DESK_PASSWORD=... ./scripts/drive-live-desk --yes [options]
+
+Required safety gates:
+  WIRE_DESK_LIVE=1          Must be set (refuses otherwise)
+  --yes                     Acknowledge writing to live AWS tables / SFN
+  LIVE_DESK_USER            Cognito username (e.g. desk-operator)
+  LIVE_DESK_PASSWORD        Cognito password
+
+Options:
+  --scenario dual|happy|reject   Default: dual
+  --tenant harbor|northstar      Default: harbor
+  --amount <dollars>             Override scenario default amount
+  --desk-url <url>               Default: terraform output -raw desk_url (or LIVE_DESK_URL)
+
+This script populates real DynamoDB / Step Functions. Use ./scripts/verify-ui for local-only proof.
+EOF
+}
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --yes)
+      YES=1
+      shift
+      ;;
+    --scenario)
+      SCENARIO="$2"
+      shift 2
+      ;;
+    --scenario=*)
+      SCENARIO="${1#*=}"
+      shift
+      ;;
+    --tenant)
+      TENANT="$2"
+      shift 2
+      ;;
+    --tenant=*)
+      TENANT="${1#*=}"
+      shift
+      ;;
+    --amount)
+      AMOUNT="$2"
+      shift 2
+      ;;
+    --amount=*)
+      AMOUNT="${1#*=}"
+      shift
+      ;;
+    --desk-url)
+      DESK_URL="$2"
+      shift 2
+      ;;
+    --desk-url=*)
+      DESK_URL="${1#*=}"
+      shift
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    *)
+      echo "Unknown arg: $1" >&2
+      usage >&2
+      exit 1
+      ;;
+  esac
+done
+
+if [[ "${WIRE_DESK_LIVE:-}" != "1" ]]; then
+  echo "Refusing: set WIRE_DESK_LIVE=1 to drive the live desk (use ./scripts/verify-ui for local)." >&2
+  exit 1
+fi
+
+if [[ "$YES" -ne 1 ]]; then
+  echo "Refusing: pass --yes to acknowledge live Dynamo/SFN writes." >&2
+  exit 1
+fi
+
+if [[ -z "${LIVE_DESK_USER:-}" || -z "${LIVE_DESK_PASSWORD:-}" ]]; then
+  echo "Refusing: set LIVE_DESK_USER and LIVE_DESK_PASSWORD." >&2
+  exit 1
+fi
+
+case "$SCENARIO" in
+  dual|happy|reject) ;;
+  *)
+    echo "Unsupported scenario: $SCENARIO (dual|happy|reject)" >&2
+    exit 1
+    ;;
+esac
+
+case "$TENANT" in
+  harbor|northstar) ;;
+  *)
+    echo "Unsupported tenant: $TENANT (harbor|northstar)" >&2
+    exit 1
+    ;;
+esac
+
+if [[ -z "$AMOUNT" ]]; then
+  case "$SCENARIO" in
+    dual) AMOUNT="150000.00" ;;
+    happy|reject) AMOUNT="10000.00" ;;
+  esac
+fi
+
+if [[ -z "$DESK_URL" ]]; then
+  if [[ ! -d "$ROOT/infra" ]]; then
+    echo "No --desk-url / LIVE_DESK_URL and infra/ missing." >&2
+    exit 1
+  fi
+  DESK_URL="$(cd "$ROOT/infra" && terraform output -raw desk_url 2>/dev/null || true)"
+fi
+
+if [[ -z "$DESK_URL" ]]; then
+  echo "Could not resolve desk URL. Pass --desk-url or set LIVE_DESK_URL." >&2
+  exit 1
+fi
+
+DESK_URL="${DESK_URL%/}/"
+ACCOUNT="$(aws sts get-caller-identity --query Account --output text 2>/dev/null || echo unknown)"
+
+echo "Live desk drive"
+echo "  account:  $ACCOUNT"
+echo "  desk:     $DESK_URL"
+echo "  tenant:   $TENANT"
+echo "  scenario: $SCENARIO"
+echo "  amount:   $AMOUNT"
+echo "  user:     $LIVE_DESK_USER"
+
+ARTIFACT_DIR="$ROOT/.artifacts/live-$(date +%s)-${SCENARIO}-${TENANT}"
+mkdir -p "$ARTIFACT_DIR"
+
+(
+  cd frontend
+  ARTIFACT_DIR="$ARTIFACT_DIR" \
+  WEB_URL="$DESK_URL" \
+  SCENARIO="$SCENARIO" \
+  TENANT="$TENANT" \
+  AMOUNT="$AMOUNT" \
+  LIVE_DESK_USER="$LIVE_DESK_USER" \
+  LIVE_DESK_PASSWORD="$LIVE_DESK_PASSWORD" \
+  node --input-type=module << 'EOF'
+import { chromium } from "playwright";
+import fs from "node:fs";
+import path from "node:path";
+
+const artifactDir = process.env.ARTIFACT_DIR;
+const webUrl = process.env.WEB_URL;
+const scenario = process.env.SCENARIO;
+const tenantId = process.env.TENANT;
+const amount = process.env.AMOUNT;
+const username = process.env.LIVE_DESK_USER;
+const password = process.env.LIVE_DESK_PASSWORD;
+
+const tenantButtonName = tenantId === "harbor" ? /Harbor Fund/i : /Northstar Capital/i;
+
+const browser = await chromium.launch();
+const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+const page = await context.newPage();
+
+const errors = [];
+page.on("pageerror", (err) => errors.push(`pageerror: ${err.message}`));
+page.on("console", (msg) => {
+  if (msg.type() === "error") {
+    errors.push(`console.error: ${msg.text()}`);
+  }
+});
+
+async function cognitoLogin() {
+  await page.goto(webUrl, { waitUntil: "domcontentloaded" });
+  const signIn = page.getByRole("button", { name: /Sign in with Cognito/i });
+  if (await signIn.count()) {
+    await signIn.click();
+    await page.getByRole("textbox", { name: /Username/i }).waitFor({ timeout: 30000 });
+    await page.getByRole("textbox", { name: /Username/i }).fill(username);
+    await page.locator('input[type="password"]').fill(password);
+    await page.locator('input[type="submit"]').click();
+  }
+  await page.getByRole("radio", { name: /alice.*SUBMITTER/i }).waitFor({ timeout: 60000 });
+}
+
+async function selectTenant() {
+  await page.getByRole("button", { name: tenantButtonName }).click();
+  await page.getByRole("radio", { name: /alice.*SUBMITTER/i }).waitFor({ timeout: 15000 });
+}
+
+async function submitWire(wireAmount) {
+  await page.getByRole("button", { name: "Submit", exact: true }).click();
+  await page.getByRole("radio", { name: /alice.*SUBMITTER/i }).click();
+  await page.locator("#vendor option", { hasText: "Acme Capital LP" }).waitFor({ state: "attached", timeout: 30000 });
+  await page.fill("#amount", wireAmount);
+  await page.getByRole("button", { name: "Submit wire" }).click();
+  await page.getByText("Wire accepted").waitFor({ timeout: 60000 });
+}
+
+async function openDossierFromSubmit() {
+  await page.getByRole("button", { name: /Open the dossier|Open dossier/i }).click();
+  await page.getByText("AUTHORIZATION SLIP", { exact: false }).waitFor({ timeout: 30000 }).catch(async () => {
+    await page.getByRole("button", { name: "Dossier", exact: true }).click();
+    await page.getByText("AUTHORIZATION SLIP", { exact: false }).waitFor({ timeout: 30000 });
+  });
+}
+
+async function waitForGateButton() {
+  const gate = page.getByRole("button", { name: /Sign this gate|Verify by phone/i }).first();
+  await gate.waitFor({ timeout: 90000 });
+  return gate;
+}
+
+async function signVisibleGate(notes) {
+  const gateButton = await waitForGateButton();
+  await gateButton.click();
+  const notesBox = page.locator("#decision-notes");
+  if (await notesBox.count()) {
+    await notesBox.fill(notes);
+  } else {
+    await page.getByRole("textbox", { name: /Notes/i }).fill(notes);
+  }
+  await page.getByRole("button", { name: /^Approve$|Approve gate|Mark callback verified/i }).click();
+}
+
+function extractTransferId() {
+  const body = document.body.innerText;
+  const match = body.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
+  return match ? match[0] : null;
+}
+
+await cognitoLogin();
+await selectTenant();
+
+let transferId = null;
+let finalStatus = null;
+
+if (scenario === "dual") {
+  await submitWire(amount);
+  transferId = await page.evaluate(extractTransferId);
+  await page.screenshot({ path: path.join(artifactDir, "20-dual-submitted.png"), fullPage: true });
+  await openDossierFromSubmit();
+
+  await page.getByRole("radio", { name: /bob.*CALLBACK/i }).click();
+  await page.waitForTimeout(2000);
+  await signVisibleGate("Spoke with Jordan Hale on file");
+  await page.screenshot({ path: path.join(artifactDir, "21-callback-done.png"), fullPage: true });
+
+  await page.getByRole("radio", { name: /dave.*CONTROLLER/i }).click();
+  await page.waitForTimeout(2000);
+  await signVisibleGate("Controller approved parallel slot");
+  await page.screenshot({ path: path.join(artifactDir, "22-slot1-done.png"), fullPage: true });
+
+  await page.getByRole("radio", { name: /eve.*VP_FINANCE/i }).click();
+  await page.waitForTimeout(2000);
+  await signVisibleGate("VP Finance approved parallel slot");
+  await page.getByText("APPROVED FOR RELEASE", { exact: true }).waitFor({ timeout: 90000 });
+  await page.getByText("SHA-256 HASH CHAIN VERIFIED", { exact: true }).waitFor({ timeout: 30000 });
+  await page.screenshot({ path: path.join(artifactDir, "23-dual-released.png"), fullPage: true });
+  finalStatus = "APPROVED_FOR_RELEASE";
+}
+
+if (scenario === "happy") {
+  await submitWire(amount);
+  transferId = await page.evaluate(extractTransferId);
+  await page.screenshot({ path: path.join(artifactDir, "01-submitted.png"), fullPage: true });
+  await page.getByRole("button", { name: "Queue", exact: true }).click();
+  await page.getByText("Open Wire Exposure").waitFor({ timeout: 30000 });
+  await page.getByRole("radio", { name: /carol.*FINANCE_MANAGER/i }).click();
+  await page.waitForTimeout(1500);
+  await page.getByRole("tab", { name: "Needs My Signature" }).click();
+  await page.getByRole("button", { name: /Quick-sign APPROVAL SLOT_1/i }).click();
+  await page.getByPlaceholder("Verified invoice & PO match").fill("Approved from triage desk");
+  await page.getByRole("button", { name: "Approve gate" }).click();
+  await page.getByRole("tab", { name: "Closed / Released" }).click();
+  await page.getByRole("button", { name: "Full dossier" }).click();
+  await page.getByText("APPROVED FOR RELEASE", { exact: true }).waitFor({ timeout: 90000 });
+  await page.getByText("SHA-256 HASH CHAIN VERIFIED", { exact: true }).waitFor({ timeout: 30000 });
+  await page.screenshot({ path: path.join(artifactDir, "03-dossier-released.png"), fullPage: true });
+  finalStatus = "APPROVED_FOR_RELEASE";
+}
+
+if (scenario === "reject") {
+  await submitWire(amount);
+  transferId = await page.evaluate(extractTransferId);
+  await openDossierFromSubmit();
+  await page.getByRole("radio", { name: /carol.*FINANCE_MANAGER/i }).click();
+  await page.waitForTimeout(2000);
+  await waitForGateButton();
+  await page.getByRole("button", { name: /Sign this gate/i }).first().click();
+  const notesBox = page.locator("#decision-notes");
+  if (await notesBox.count()) {
+    await notesBox.fill("Invoice mismatch — rejecting");
+  } else {
+    await page.getByRole("textbox", { name: /Notes/i }).fill("Invoice mismatch — rejecting");
+  }
+  await page.getByRole("button", { name: /Reject/i }).click();
+  await page.getByText(/REJECTED/i).first().waitFor({ timeout: 60000 });
+  await page.screenshot({ path: path.join(artifactDir, "30-rejected.png"), fullPage: true });
+  finalStatus = "REJECTED";
+}
+
+const html = await page.content();
+if (html.includes("taskToken")) {
+  errors.push("taskToken leaked into page HTML");
+}
+
+const run = {
+  deskUrl: webUrl,
+  scenario,
+  tenantId,
+  amount,
+  transferId,
+  finalStatus,
+  gsi1pk: `TENANT#${tenantId}#TRANSFERS`,
+  artifacts: artifactDir,
+  errors,
+};
+
+fs.writeFileSync(path.join(artifactDir, "run.json"), JSON.stringify(run, null, 2));
+console.log(JSON.stringify(run, null, 2));
+
+await context.close();
+await browser.close();
+
+if (errors.length > 0) {
+  console.error("Runtime browser errors detected:", errors);
+  process.exit(1);
+}
+
+if (!transferId) {
+  console.error("Could not capture transferId from the desk.");
+  process.exit(1);
+}
+
+console.log(`Live desk drive (${scenario}/${tenantId}) passed. Artifacts: ${artifactDir}`);
+EOF
+)
+
+echo "Done. Follow in Dynamo: PK=TRANSFER#\${transferId} METADATA, GSI1PK=TENANT#${TENANT}#TRANSFERS"
+echo "Artifacts: $ARTIFACT_DIR"

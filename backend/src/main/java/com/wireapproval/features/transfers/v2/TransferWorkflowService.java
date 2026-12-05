@@ -190,12 +190,14 @@ public class TransferWorkflowService {
             throw new IllegalStateException("Expected INITIATED before scoring but found " + transfer.status() + ".");
         }
         VendorProfile vendor = vendorDirectory.findVendor(transfer.vendorId()).orElse(null);
+        String tenantId = repository.findTenantId(transferId).orElse(null);
         RiskAssessment assessment = riskScoring.score(
                 transfer.amount(),
                 transfer.routingNumber(),
                 transfer.accountHash(),
                 Timestamps.parse(transfer.createdAt()),
-                vendor);
+                vendor,
+                tenantId);
         String notes = "Score " + assessment.riskScore()
                 + ". Flags: " + (assessment.riskFlags().isEmpty() ? "none" : String.join(", ", assessment.riskFlags()))
                 + ". Tier " + assessment.approvalTier().name() + ".";
