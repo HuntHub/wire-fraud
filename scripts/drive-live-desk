@@ -213,13 +213,13 @@ async function cognitoLoginAs(user) {
     }
     await page.locator('input[type="submit"]').click();
   }
-  await page.getByText("SIGNED IN", { exact: false }).waitFor({ timeout: 60000 });
+  await page.getByText("SIGNED IN", { exact: true }).waitFor({ timeout: 60000 });
   await page.getByText(`::${user}`, { exact: false }).waitFor({ timeout: 15000 });
 }
 
 async function selectTenant() {
   await page.getByRole("button", { name: tenantButtonName }).click();
-  await page.getByText("SIGNED IN", { exact: false }).waitFor({ timeout: 15000 });
+  await page.getByText("SIGNED IN", { exact: true }).waitFor({ timeout: 15000 });
 }
 
 async function submitWire(wireAmount) {
