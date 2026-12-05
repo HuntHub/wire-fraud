@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { usePersona } from "../../../platform/auth/PersonaContext";
 import type { DeskSlotProps } from "../../../platform/shell/slotTypes";
 import type { Gate } from "../../../shared/domain/types";
+import { DossierSkeleton } from "../../../shared/ui/Skeleton";
 import { decideGate, getTransfer } from "./api";
 import { AuditTimeline } from "./components/AuditTimeline";
 import { AuthorizationSlip } from "./components/AuthorizationSlip";
@@ -45,7 +46,14 @@ export default function DossierFeatureV2({ selectedTransferId }: DeskSlotProps) 
         : null;
 
   if (!transfer) {
-    return <p className="text-sm">{activeError ?? "Loading the dossier…"}</p>;
+    if (dossierQuery.isPending) {
+      return <DossierSkeleton />;
+    }
+    return (
+      <p className="text-sm text-stamp" role="alert">
+        {activeError ?? "Dossier unavailable."}
+      </p>
+    );
   }
 
   return (

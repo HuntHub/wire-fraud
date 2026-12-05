@@ -4,6 +4,7 @@ import { usePersona } from "../../../platform/auth/PersonaContext";
 import type { DeskSlotProps } from "../../../platform/shell/slotTypes";
 import type { Transfer, WireDraft } from "../../../shared/domain/types";
 import { FormField } from "../../../shared/ui/FormField";
+import { SubmitGuideSkeleton, SubmitVendorsSkeleton } from "../../../shared/ui/Skeleton";
 import { createTransfer, seedVendors } from "./api";
 import { SubmissionGuide } from "./components/SubmissionGuide";
 
@@ -89,6 +90,19 @@ export default function SubmitWireFeatureV2({ onStageTransfer, onOpenDossier }: 
       : vendorsQuery.error instanceof Error
         ? vendorsQuery.error.message
         : null);
+
+  if (vendorsQuery.isPending) {
+    return (
+      <section className="grid gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(16rem,0.8fr)]">
+        <div className="rounded-sm bg-card p-5 shadow-slip ring-1 ring-line">
+          <h2 className="text-lg font-semibold">Submit a wire</h2>
+          <p className="mt-1 text-sm text-[#4C6578]">v2 surfaces after-hours and amount risk before you send.</p>
+          <SubmitVendorsSkeleton />
+        </div>
+        <SubmitGuideSkeleton />
+      </section>
+    );
+  }
 
   return (
     <section className="grid gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(16rem,0.8fr)]">

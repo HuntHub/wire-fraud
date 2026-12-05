@@ -1,6 +1,6 @@
 # Story: Desk loading skeletons (no false empties, no stale persona)
 
-Status: **empirically confirmed** — probe against local desk `http://127.0.0.1:5174` + API `:8080` (`@Profile("local")`), Playwright + 1500ms delay on transfer list GETs. Artifacts: `.artifacts/loading-probe-1796254810/` (`report-r2.json`, screenshots).
+Status: **implemented on FEATURE_MAP defaults (v2)** — `isPending` gates queue / submit / dossier / vendors; `FeatureSlot` → `DeskSliceFallback`. Submit no longer mounts an empty beneficiary `<select>` while vendors load.
 
 ## Measured root causes
 

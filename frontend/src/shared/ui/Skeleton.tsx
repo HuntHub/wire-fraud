@@ -93,11 +93,50 @@ export function VendorsListSkeleton() {
 
 export function SubmitVendorsSkeleton() {
   return (
-    <div aria-busy="true" aria-live="polite">
+    <div className="mt-4 space-y-4" aria-busy="true" aria-live="polite">
       <span className="sr-only">Loading beneficiaries</span>
-      <SkeletonBlock className="mt-1 h-10 w-full" />
-      <SkeletonBlock className="mt-4 h-10 w-full" />
-      <SkeletonBlock className="mt-4 h-10 w-full" />
+      <div>
+        <SkeletonBlock className="h-4 w-24" />
+        <SkeletonBlock className="mt-1 h-10 w-full" />
+      </div>
+      <div>
+        <SkeletonBlock className="h-4 w-28" />
+        <SkeletonBlock className="mt-1 h-10 w-full" />
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div>
+          <SkeletonBlock className="h-4 w-16" />
+          <SkeletonBlock className="mt-1 h-10 w-full" />
+        </div>
+        <div>
+          <SkeletonBlock className="h-4 w-20" />
+          <SkeletonBlock className="mt-1 h-10 w-full" />
+        </div>
+        <div>
+          <SkeletonBlock className="h-4 w-28" />
+          <SkeletonBlock className="mt-1 h-10 w-full" />
+        </div>
+        <div>
+          <SkeletonBlock className="h-4 w-28" />
+          <SkeletonBlock className="mt-1 h-10 w-full" />
+        </div>
+      </div>
+      <SkeletonBlock className="h-4 w-64" />
+      <div className="flex flex-wrap gap-2">
+        <SkeletonBlock className="h-9 w-[7.5rem]" />
+        <SkeletonBlock className="h-9 w-40" />
+      </div>
     </div>
+  );
+}
+
+export function SubmitGuideSkeleton() {
+  return (
+    <aside className="rounded-sm bg-card p-5 ring-1 ring-line" aria-busy="true" aria-live="polite">
+      <span className="sr-only">Loading risk preview</span>
+      <SkeletonBlock className="h-5 w-40" />
+      <SkeletonBlock className="mt-3 h-16 w-full" />
+      <SkeletonBlock className="mt-4 h-24 w-full" />
+    </aside>
   );
 }
