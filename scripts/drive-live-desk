@@ -297,8 +297,8 @@ if (scenario === "dual") {
   await selectTenant();
   await openDossierByTransferId(transferId);
   await signVisibleGate("VP Finance approved parallel slot");
-  await page.getByText("APPROVED FOR RELEASE", { exact: true }).waitFor({ timeout: 90000 });
-  await page.getByText("SHA-256 HASH CHAIN VERIFIED", { exact: true }).waitFor({ timeout: 30000 });
+  await page.locator("span.absolute").filter({ hasText: "APPROVED FOR RELEASE" }).waitFor({ timeout: 90000 });
+  await page.getByText("SHA-256 HASH CHAIN VERIFIED", { exact: true }).first().waitFor({ timeout: 30000 });
   await page.screenshot({ path: path.join(artifactDir, "23-dual-released.png"), fullPage: true });
   finalStatus = "APPROVED_FOR_RELEASE";
 }
@@ -320,8 +320,8 @@ if (scenario === "happy") {
   await page.getByRole("button", { name: "Approve gate" }).click();
   await page.getByRole("tab", { name: "Closed / Released" }).click();
   await page.getByRole("button", { name: "Full dossier" }).click();
-  await page.getByText("APPROVED FOR RELEASE", { exact: true }).waitFor({ timeout: 90000 });
-  await page.getByText("SHA-256 HASH CHAIN VERIFIED", { exact: true }).waitFor({ timeout: 30000 });
+  await page.locator("span.absolute").filter({ hasText: "APPROVED FOR RELEASE" }).waitFor({ timeout: 90000 });
+  await page.getByText("SHA-256 HASH CHAIN VERIFIED", { exact: true }).first().waitFor({ timeout: 30000 });
   await page.screenshot({ path: path.join(artifactDir, "03-dossier-released.png"), fullPage: true });
   finalStatus = "APPROVED_FOR_RELEASE";
 }
