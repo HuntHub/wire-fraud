@@ -36,6 +36,13 @@ resource "aws_cognito_user_pool" "desk" {
     required            = false
   }
 
+  lambda_config {
+    pre_token_generation_config {
+      lambda_arn     = aws_lambda_function.cognito_pre_token.arn
+      lambda_version = "V2_0"
+    }
+  }
+
   # Cognito forbids changing/removing schema after create; ignore provider drift on this block.
   lifecycle {
     ignore_changes = [schema]
@@ -55,7 +62,7 @@ resource "aws_cognito_user_pool_client" "desk" {
   allowed_oauth_flows_user_pool_client = true
   allowed_oauth_flows                  = ["code"]
   allowed_oauth_scopes                 = ["openid", "email", "profile"]
-  supported_identity_providers         = ["COGNITO"]
+  supported_identity_providers         = local.google_sso_enabled ? ["COGNITO", "Google"] : ["COGNITO"]
   callback_urls = [
     "https://${aws_cloudfront_distribution.desk.domain_name}/",
     "http://127.0.0.1:5173/",
@@ -72,6 +79,8 @@ resource "aws_cognito_user_pool_client" "desk" {
     "ALLOW_USER_PASSWORD_AUTH",
   ]
   prevent_user_existence_errors = "ENABLED"
+
+  depends_on = [aws_cognito_identity_provider.google]
 }
 
 resource "aws_cognito_user" "desk_operator" {

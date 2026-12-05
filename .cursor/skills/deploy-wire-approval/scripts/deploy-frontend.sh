@@ -21,10 +21,13 @@ COGNITO_DOMAIN="$(terraform -chdir=infra output -raw cognito_hosted_ui_domain)"
 COGNITO_CLIENT="$(terraform -chdir=infra output -raw cognito_client_id)"
 DESK_URL="$(terraform -chdir=infra output -raw desk_url)"
 
+GOOGLE_SSO_ENABLED="$(terraform -chdir=infra output -raw google_sso_enabled 2>/dev/null || echo false)"
+
 export VITE_API_BASE_URL="$API_URL"
 export VITE_COGNITO_DOMAIN="$COGNITO_DOMAIN"
 export VITE_COGNITO_CLIENT_ID="$COGNITO_CLIENT"
 export VITE_COGNITO_REDIRECT_URI="${DESK_URL}/"
+export VITE_GOOGLE_SSO="$GOOGLE_SSO_ENABLED"
 
 npm --prefix frontend ci
 npm --prefix frontend run build

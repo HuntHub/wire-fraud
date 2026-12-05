@@ -4,6 +4,7 @@ import {
   clearSession,
   completeHostedUiLoginIfPresent,
   isCognitoEnabled,
+  isGoogleSsoEnabled,
   logoutHostedUi,
   readSession,
   type CognitoSession,
@@ -11,10 +12,12 @@ import {
 
 type CognitoAuthValue = {
   enabled: boolean;
+  googleSsoEnabled: boolean;
   ready: boolean;
   session: CognitoSession | null;
   error: string | null;
   login: () => Promise<void>;
+  loginWithGoogle: () => Promise<void>;
   logout: () => void;
 };
 
@@ -53,10 +56,12 @@ export function CognitoAuthProvider({ children }: { children: ReactNode }) {
 
   const value: CognitoAuthValue = {
     enabled,
+    googleSsoEnabled: enabled && isGoogleSsoEnabled(),
     ready,
     session,
     error,
-    login: beginHostedUiLogin,
+    login: () => beginHostedUiLogin(),
+    loginWithGoogle: () => beginHostedUiLogin({ identityProvider: "Google" }),
     logout: logoutHostedUi,
   };
 

@@ -83,7 +83,11 @@ export function clearSession(): void {
   sessionStorage.removeItem(storageKey("state"));
 }
 
-export async function beginHostedUiLogin(): Promise<void> {
+export function isGoogleSsoEnabled(): boolean {
+  return import.meta.env.VITE_GOOGLE_SSO === "true";
+}
+
+export async function beginHostedUiLogin(options?: { identityProvider?: string }): Promise<void> {
   const config = configured();
   if (!config) {
     throw new Error("Cognito is not configured.");
@@ -101,6 +105,9 @@ export async function beginHostedUiLogin(): Promise<void> {
   url.searchParams.set("state", state);
   url.searchParams.set("code_challenge_method", "S256");
   url.searchParams.set("code_challenge", challenge);
+  if (options?.identityProvider) {
+    url.searchParams.set("identity_provider", options.identityProvider);
+  }
   window.location.assign(url.toString());
 }
 
@@ -220,9 +227,12 @@ export function personaFromSession(session: CognitoSession | null): Persona | nu
   const role = roleRaw as Role;
   const known = PERSONAS.find((persona) => persona.userId === session.username && persona.role === role);
   if (known) return known;
+  const email = decodeJwtPayload(session.idToken)?.email?.trim();
+  const userId = email && email.length > 0 ? email : session.username;
+  const name = email && email.includes("@") ? email.split("@")[0]! : session.username;
   return {
-    userId: session.username,
-    name: session.username,
+    userId,
+    name,
     role,
     duty: role.replaceAll("_", " ").toLowerCase(),
   };

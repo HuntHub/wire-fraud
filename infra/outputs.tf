@@ -48,3 +48,13 @@ output "cognito_persona_usernames" {
   description = "Demo Cognito users (role from role_* group). Temporary password matches desk_operator_temporary_password."
   value       = sort(keys(aws_cognito_user.persona))
 }
+
+output "google_sso_enabled" {
+  description = "True when Google IdP credentials were provided to Terraform."
+  value       = nonsensitive(local.google_sso_enabled)
+}
+
+output "google_sso_redirect_uri" {
+  description = "Authorize this exact URI on the Google OAuth web client."
+  value       = "https://${local.cognito_hosted_ui_domain}/oauth2/idpresponse"
+}
