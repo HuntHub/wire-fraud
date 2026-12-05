@@ -57,10 +57,10 @@ export function SubmissionGuide({
       <p className="mt-1 text-sm text-[#4C6578]">
         {tenant.name} pack — estimated flags before submit (server score is authoritative).
       </p>
-      <div className="mt-3 flex flex-wrap gap-2">
+      <div className="mt-3 flex min-h-[3.5rem] flex-wrap content-start gap-2">
         {flags.length === 0 && <span className="text-xs text-[#4C6578]">No elevated flags yet.</span>}
         {flags.map((flag) => (
-          <span key={flag} className="rounded-full bg-[#F4E7CF] px-2 py-1 font-mono text-[11px] text-hold">
+          <span key={flag} className="rounded-sm bg-[#F4E7CF] px-2 py-0.5 font-mono text-xs text-hold">
             {flag}
           </span>
         ))}
@@ -96,11 +96,14 @@ export function SubmissionGuide({
           </button>
         </div>
       )}
-      <p className="mt-4 min-h-[1.25rem] text-sm text-hold">
-        {persona.role === "SUBMITTER" ? (
-          <span className="invisible">Only Alice can submit.</span>
-        ) : (
-          <>You are signed in as {persona.name}. Only Alice can submit.</>
+      <p className="relative mt-4 text-sm text-hold">
+        <span className="invisible" aria-hidden="true">
+          You are signed in as Carol. Only Alice can submit.
+        </span>
+        {persona.role !== "SUBMITTER" && (
+          <span className="absolute inset-x-0 top-0">
+            You are signed in as {persona.name}. Only Alice can submit.
+          </span>
         )}
       </p>
     </aside>

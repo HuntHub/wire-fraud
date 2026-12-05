@@ -54,7 +54,11 @@ export function GateDecisionModal({
           />
         </label>
         <div className="mt-4 flex flex-wrap gap-2">
-          <button type="submit" disabled={pending} className="rounded-sm bg-release px-4 py-2 text-sm font-semibold text-white">
+          <button
+            type="submit"
+            disabled={pending}
+            className="min-w-[11.5rem] rounded-sm bg-release px-4 py-2 text-sm font-semibold text-white"
+          >
             {gate.gateType === "CALLBACK" ? "Mark callback verified" : "Approve"}
           </button>
           <button

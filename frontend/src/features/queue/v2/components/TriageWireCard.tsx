@@ -90,7 +90,7 @@ export function TriageWireCard({
           </span>
         )}
         {transfer.riskFlags.map((flag) => (
-          <span key={flag} className="rounded-full bg-[#E7F0F6] px-2 py-0.5 font-mono text-[11px]">
+          <span key={flag} className="rounded-sm bg-[#E7F0F6] px-2 py-0.5 font-mono text-xs text-[#314556]">
             {flag}
           </span>
         ))}
@@ -115,13 +115,13 @@ export function TriageWireCard({
                   <button
                     type="button"
                     onClick={() => setActiveGateKey(expanded ? null : key)}
-                    className="shrink-0 rounded-sm bg-release px-2.5 py-1 text-xs font-semibold text-white"
+                    className="min-w-[6.75rem] shrink-0 rounded-sm bg-release px-2.5 py-1 text-xs font-semibold text-white"
                   >
                     {expanded ? "Hide sign-off" : "Quick-sign"}
                   </button>
                 ) : (
-                  <span className="invisible shrink-0 rounded-sm px-2.5 py-1 text-xs font-semibold">
-                    Quick-sign
+                  <span className="invisible min-w-[6.75rem] shrink-0 rounded-sm px-2.5 py-1 text-xs font-semibold">
+                    Hide sign-off
                   </span>
                 )}
               </div>
@@ -152,7 +152,7 @@ export function TriageWireCard({
                       type="button"
                       disabled={isSigning}
                       onClick={() => submitDecision("APPROVE")}
-                      className="rounded-sm bg-release px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+                      className="min-w-[11.5rem] rounded-sm bg-release px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
                     >
                       {selectedGate.gateType === "CALLBACK" ? "Mark callback verified" : "Approve gate"}
                     </button>

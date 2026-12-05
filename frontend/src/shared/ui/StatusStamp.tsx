@@ -1,3 +1,6 @@
+/** Widest desk status label; keeps stamp geometry stable across workflow states. */
+const STAMP_SLOT = "APPROVED FOR RELEASE";
+
 export function StatusStamp({ status }: { status: string }) {
   const tone =
     status === "APPROVED_FOR_RELEASE"
@@ -7,11 +10,15 @@ export function StatusStamp({ status }: { status: string }) {
         : status.startsWith("PENDING")
           ? "border-hold text-hold"
           : "border-fed text-fed";
+  const label = status.replaceAll("_", " ");
   return (
     <span
-      className={`inline-block max-w-full border-2 px-2 py-1 font-mono text-[10px] font-medium leading-tight tracking-wide sm:text-[11px] sm:tracking-[0.12em] ${tone}`}
+      className={`relative inline-flex max-w-full shrink-0 items-center justify-center border-2 px-2 py-1 font-mono text-[10px] font-medium leading-tight tracking-wide sm:text-[11px] sm:tracking-[0.12em] ${tone}`}
     >
-      {status.replaceAll("_", " ")}
+      <span className="invisible whitespace-nowrap" aria-hidden="true">
+        {STAMP_SLOT}
+      </span>
+      <span className="absolute inset-x-2 text-center whitespace-nowrap">{label}</span>
     </span>
   );
 }

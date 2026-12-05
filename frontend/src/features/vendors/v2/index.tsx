@@ -201,7 +201,7 @@ export default function VendorsDirectoryV2(props: DeskSlotProps) {
           <div className="flex flex-wrap gap-2">
             <button
               type="submit"
-              className="rounded-sm bg-fed px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+              className="min-w-[8.5rem] rounded-sm bg-fed px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
               disabled={saveMutation.isPending}
             >
               {editingId ? "Save changes" : "Create vendor"}

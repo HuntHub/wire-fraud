@@ -141,12 +141,14 @@ export default function SubmitWireFeatureV2({ onStageTransfer, onOpenDossier }: 
           <option value={NEW_VENDOR}>New unlisted vendor</option>
         </select>
 
-        <FormField
-          label="Legal name"
-          value={form.vendorName}
-          readOnly={activeSelection !== NEW_VENDOR}
-          onChange={(vendorName) => setDraft({ ...form, vendorId: null, vendorName })}
-        />
+        <div className="mt-4">
+          <FormField
+            label="Legal name"
+            value={form.vendorName}
+            readOnly={activeSelection !== NEW_VENDOR}
+            onChange={(vendorName) => setDraft({ ...form, vendorId: null, vendorName })}
+          />
+        </div>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <FormField label="Amount" value={form.amount} inputMode="decimal" onChange={(amount) => setDraft({ ...form, amount })} />
           <FormField label="Currency" value={form.currency} onChange={(currency) => setDraft({ ...form, currency })} />
@@ -169,17 +171,17 @@ export default function SubmitWireFeatureV2({ onStageTransfer, onOpenDossier }: 
         </p>
         <p className="mt-4 break-all font-mono text-xs text-[#4C6578]">Idempotency key {idempotencyKey}</p>
         <p
-          className={`mt-3 min-h-[1.25rem] text-sm text-stamp ${activeError ? "" : "invisible"}`}
+          className={`mt-3 text-sm text-stamp ${activeError ? "" : "invisible"}`}
           role={activeError ? "alert" : undefined}
           aria-hidden={!activeError}
         >
-          {activeError ?? "Placeholder"}
+          {activeError ?? "Switch to Alice, the submitter, before sending a wire."}
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
           <button
             type="submit"
             disabled={submitMutation.isPending}
-            className="rounded-sm bg-fed px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+            className="min-w-[7.5rem] rounded-sm bg-fed px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
           >
             {submitMutation.isPending ? "Sending…" : "Submit wire"}
           </button>

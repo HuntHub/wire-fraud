@@ -41,7 +41,7 @@ export function AuthorizationSlip({ persona, transfer, onSelectGate }: Authoriza
           <div className="mt-3 flex flex-wrap gap-2">
             {transfer.riskFlags.length === 0 && <span className="text-xs text-[#4C6578]">No risk flags.</span>}
             {transfer.riskFlags.map((flag) => (
-              <span key={flag} className="rounded-full bg-[#F4E7CF] px-2 py-1 font-mono text-[11px] text-hold">
+              <span key={flag} className="rounded-sm bg-[#F4E7CF] px-2 py-0.5 font-mono text-xs text-hold">
                 {flag}
               </span>
             ))}
@@ -70,7 +70,7 @@ export function AuthorizationSlip({ persona, transfer, onSelectGate }: Authoriza
                 {gate.status === "PENDING" && !reason && (
                   <button
                     type="button"
-                    className="rounded-sm bg-fed px-3 py-2 text-sm font-semibold text-white"
+                    className="min-w-[8.5rem] rounded-sm bg-fed px-3 py-2 text-sm font-semibold text-white"
                     onClick={() => onSelectGate(gate)}
                   >
                     {gate.gateType === "CALLBACK" ? "Verify by phone" : "Sign this gate"}
