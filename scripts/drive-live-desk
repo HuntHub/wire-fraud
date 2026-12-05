@@ -240,8 +240,13 @@ async function openDossierFromSubmit() {
 
 /** After Cognito re-login, desk React state is cold — open dossier via queue search. */
 async function openDossierByTransferId(id) {
+  if (!id) {
+    throw new Error("Missing transferId after submit — cannot open dossier from queue");
+  }
   await page.getByRole("button", { name: "Queue", exact: true }).click();
-  await page.getByLabel(/Filter/i).fill(id);
+  await page.getByText("Open Wire Exposure").waitFor({ timeout: 30000 });
+  await page.getByRole("tab", { name: "Everything" }).click();
+  await page.locator("#triage-search").fill(id);
   await page.getByRole("button", { name: "Full dossier" }).first().waitFor({ timeout: 30000 });
   await page.getByRole("button", { name: "Full dossier" }).first().click();
   await page.getByText("AUTHORIZATION SLIP", { exact: false }).waitFor({ timeout: 30000 });
@@ -267,6 +272,9 @@ async function signVisibleGate(notes) {
 
 function extractTransferId() {
   const body = document.body.innerText;
+  // Prefer the id under "Wire accepted" — the idempotency key UUID appears earlier on the form.
+  const accepted = body.match(/Wire accepted\s+([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i);
+  if (accepted) return accepted[1];
   const match = body.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
   return match ? match[0] : null;
 }
