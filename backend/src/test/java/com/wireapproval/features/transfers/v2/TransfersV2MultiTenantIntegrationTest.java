@@ -1,4 +1,4 @@
-package com.wireapproval.features.transfers.v1;
+package com.wireapproval.features.transfers.v2;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -24,7 +24,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest(classes = WireApprovalApplication.class)
 @AutoConfigureMockMvc
 @ActiveProfiles("local")
-class TransfersV1MultiTenantIntegrationTest {
+class TransfersV2MultiTenantIntegrationTest {
     @Autowired
     private MockMvc mockMvc;
 
@@ -44,10 +44,10 @@ class TransfersV1MultiTenantIntegrationTest {
 
     @Test
     void tenantsIsolateListAndGet() throws Exception {
-        mockMvc.perform(desk(post("/api/v1/vendors/seed"), "northstar", "alice", "SUBMITTER"))
+        mockMvc.perform(desk(post("/api/v2/vendors/seed"), "northstar", "alice", "SUBMITTER"))
                 .andExpect(status().isOk());
 
-        String northstarBody = mockMvc.perform(desk(post("/api/v1/transfers")
+        String northstarBody = mockMvc.perform(desk(post("/api/v2/transfers")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .header("Idempotency-Key", UUID.randomUUID().toString())
                                 .content(PAYLOAD),
@@ -60,21 +60,21 @@ class TransfersV1MultiTenantIntegrationTest {
                 .getContentAsString();
         String northstarTransferId = objectMapper.readTree(northstarBody).get("transferId").asText();
 
-        mockMvc.perform(desk(post("/api/v1/vendors/seed"), "harbor", "alice", "SUBMITTER"))
+        mockMvc.perform(desk(post("/api/v2/vendors/seed"), "harbor", "alice", "SUBMITTER"))
                 .andExpect(status().isOk());
 
-        String harborList = mockMvc.perform(desk(get("/api/v1/transfers"), "harbor", "alice", "SUBMITTER"))
+        String harborList = mockMvc.perform(desk(get("/api/v2/transfers"), "harbor", "alice", "SUBMITTER"))
                 .andExpect(status().isOk())
                 .andReturn()
                 .getResponse()
                 .getContentAsString();
         assertEquals("[]", harborList.trim());
 
-        mockMvc.perform(desk(get("/api/v1/transfers/" + northstarTransferId), "harbor", "alice", "SUBMITTER"))
+        mockMvc.perform(desk(get("/api/v2/transfers/" + northstarTransferId), "harbor", "alice", "SUBMITTER"))
                 .andExpect(status().isNotFound());
 
         JsonNode northstarList = objectMapper.readTree(
-                mockMvc.perform(desk(get("/api/v1/transfers"), "northstar", "alice", "SUBMITTER"))
+                mockMvc.perform(desk(get("/api/v2/transfers"), "northstar", "alice", "SUBMITTER"))
                         .andExpect(status().isOk())
                         .andReturn()
                         .getResponse()

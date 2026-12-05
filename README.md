@@ -95,7 +95,7 @@ Open http://localhost:5173. The desk seeds three vendors on load:
 Re-seed with:
 
 ```bash
-curl -X POST "$API/api/v1/vendors/seed" \
+curl -X POST "$API/api/v2/vendors/seed" \
   -H "x-user-id: alice" \
   -H "x-user-role: SUBMITTER"
 ```
@@ -113,7 +113,7 @@ Switch the operator with the MICR bar. These three amounts stay on the same appr
 API identity is the `X-User-Id` and `X-User-Role` headers. `RequestIdentityResolver` is the only place that reads them, so a later Cognito authorizer replaces that class and nothing else.
 
 ```bash
-curl -X POST "$API/api/v1/transfers" \
+curl -X POST "$API/api/v2/transfers" \
   -H "content-type: application/json" \
   -H "idempotency-key: $(uuidgen)" \
   -H "x-user-id: alice" \

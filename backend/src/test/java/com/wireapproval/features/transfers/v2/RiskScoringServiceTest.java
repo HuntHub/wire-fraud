@@ -1,4 +1,4 @@
-package com.wireapproval.features.transfers.v1;
+package com.wireapproval.features.transfers.v2;
 
 import com.wireapproval.shared.crypto.AccountFingerprint;
 import com.wireapproval.shared.domain.ApprovalTier;
@@ -22,7 +22,7 @@ class RiskScoringServiceTest {
 
     @Test
     void newBeneficiaryRequiresCallbackAndParallelApproval() {
-        RiskAssessment result = scoring.score(new BigDecimal("1000.00"), "021000021", hash("1002003001"), businessHours, null);
+        RiskAssessment result = scoring.score(new BigDecimal("1000.00"), "021000021", hash("1002003001"), businessHours, null, "northstar");
 
         assertEquals(40, result.riskScore());
         assertEquals(ApprovalTier.DUAL_PARALLEL, result.approvalTier());
@@ -37,7 +37,8 @@ class RiskScoringServiceTest {
                 "021000021",
                 hash("9999888877"),
                 businessHours,
-                acme());
+                acme(),
+                "northstar");
 
         assertEquals(60, result.riskScore());
         assertTrue(result.requiresCallback());
@@ -52,7 +53,8 @@ class RiskScoringServiceTest {
                 "111000025",
                 hash("1002003001"),
                 businessHours,
-                acme());
+                acme(),
+                "northstar");
 
         assertTrue(result.riskFlags().contains("BANK_DETAILS_CHANGED"));
         assertTrue(result.requiresCallback());
@@ -65,27 +67,28 @@ class RiskScoringServiceTest {
                 "021000021",
                 hash("1002003001"),
                 businessHours,
-                acme());
+                acme(),
+                "northstar");
 
         assertEquals(50, result.riskScore());
-        assertTrue(result.riskFlags().contains("HIGH_VALUE_OVER_100K"));
+        assertTrue(result.riskFlags().contains("HIGH_VALUE"));
         assertTrue(result.requiresCallback());
         assertEquals(ApprovalTier.DUAL_PARALLEL, result.approvalTier());
     }
 
     @Test
     void amountAtTheBoundariesUsesTheMediumBand() {
-        RiskAssessment atFloor = scoreAmount("25000.00");
+        RiskAssessment atFloor = scoreAmount("20000.00");
         RiskAssessment atCeiling = scoreAmount("100000.00");
-        RiskAssessment below = scoreAmount("24999.99");
+        RiskAssessment below = scoreAmount("19999.99");
 
         assertEquals(25, atFloor.riskScore());
         assertEquals(ApprovalTier.DUAL_SEQUENTIAL, atFloor.approvalTier());
         assertFalse(atFloor.requiresCallback());
-        assertTrue(atFloor.riskFlags().contains("MEDIUM_VALUE_25K_100K"));
+        assertTrue(atFloor.riskFlags().contains("MEDIUM_VALUE"));
 
         assertEquals(25, atCeiling.riskScore());
-        assertFalse(atCeiling.riskFlags().contains("HIGH_VALUE_OVER_100K"));
+        assertFalse(atCeiling.riskFlags().contains("HIGH_VALUE"));
 
         assertEquals(0, below.riskScore());
         assertEquals(ApprovalTier.SINGLE, below.approvalTier());
@@ -98,7 +101,8 @@ class RiskScoringServiceTest {
                 "021000021",
                 hash("1002003001"),
                 saturday,
-                acme());
+                acme(),
+                "northstar");
 
         assertEquals(15, result.riskScore());
         assertTrue(result.riskFlags().contains("AFTER_HOURS_SUBMISSION"));
@@ -108,15 +112,15 @@ class RiskScoringServiceTest {
 
     @Test
     void afterHoursEdgesFollowNewYorkBusinessHours() {
-        assertFalse(RiskScoringService.isAfterHours(Instant.parse("2026-11-16T13:00:00Z")));
-        assertTrue(RiskScoringService.isAfterHours(Instant.parse("2026-11-16T12:59:00Z")));
-        assertFalse(RiskScoringService.isAfterHours(Instant.parse("2026-11-16T22:59:00Z")));
-        assertTrue(RiskScoringService.isAfterHours(Instant.parse("2026-11-16T23:00:00Z")));
-        assertTrue(RiskScoringService.isAfterHours(saturday));
+        assertFalse(scoring.isAfterHours(Instant.parse("2026-11-16T13:00:00Z")));
+        assertTrue(scoring.isAfterHours(Instant.parse("2026-11-16T12:59:00Z")));
+        assertFalse(scoring.isAfterHours(Instant.parse("2026-11-16T22:59:00Z")));
+        assertTrue(scoring.isAfterHours(Instant.parse("2026-11-16T23:00:00Z")));
+        assertTrue(scoring.isAfterHours(saturday));
     }
 
     private RiskAssessment scoreAmount(String amount) {
-        return scoring.score(new BigDecimal(amount), "021000021", hash("1002003001"), businessHours, acme());
+        return scoring.score(new BigDecimal(amount), "021000021", hash("1002003001"), businessHours, acme(), "northstar");
     }
 
     private static VendorProfile acme() {

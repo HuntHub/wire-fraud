@@ -22,6 +22,6 @@ resolve_java_21() {
 
 resolve_java_21
 
-mvn -B -f backend/pom.xml -Dtest=SegregationOfDutiesTest,WireDomainPropertiesTest,TransfersV1IntegrationTest test
+mvn -B -f backend/pom.xml -Dtest=SegregationOfDutiesTest,WireDomainPropertiesTest,TransfersV2IntegrationTest test
 
 echo "VERDICT: PASS — SoD + hash-chain focused tests green"

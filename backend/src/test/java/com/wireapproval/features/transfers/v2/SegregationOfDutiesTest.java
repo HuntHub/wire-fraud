@@ -1,4 +1,4 @@
-package com.wireapproval.features.transfers.v1;
+package com.wireapproval.features.transfers.v2;
 
 import com.wireapproval.shared.domain.ActorContext;
 import com.wireapproval.shared.domain.Gate;

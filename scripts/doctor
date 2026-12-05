@@ -32,7 +32,7 @@ else
   echo "audit-archive: unavailable (expected if API down or non-local)"
 fi
 
-echo "flags hint: ?flags=dossier_v2,queue_v2"
+echo "flags hint: desk defaults are submit/queue/dossier/transfers/vendors v2"
 echo "last artifacts:"
 ls -1dt .artifacts/ui-* 2>/dev/null | head -3 || echo "(none)"
 echo "=== doctor done ==="

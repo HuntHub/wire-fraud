@@ -23,9 +23,9 @@ class StepFunctionsArnResolverTest {
                 VersionedGatewaySelector.extractVersion(
                         "com.wireapproval.features.vendors.v12.VendorDirectoryService"));
         assertEquals(
-                "v1",
+                "v2",
                 VersionedGatewaySelector.extractVersionTag(
-                        com.wireapproval.features.transfers.v1.TransfersSliceConfig.class));
+                        com.wireapproval.features.transfers.v2.TransfersSliceConfig.class));
         assertEquals(
                 10,
                 List.of(

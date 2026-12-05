@@ -1,4 +1,4 @@
-package com.wireapproval.features.transfers.v1;
+package com.wireapproval.features.transfers.v2;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -24,7 +24,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest(classes = WireApprovalApplication.class)
 @AutoConfigureMockMvc
 @ActiveProfiles("local")
-class TransfersV1IntegrationTest {
+class TransfersV2IntegrationTest {
     @Autowired
     private MockMvc mockMvc;
 
@@ -40,7 +40,7 @@ class TransfersV1IntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("ok"));
 
-        mockMvc.perform(post("/api/v1/vendors/seed")
+        mockMvc.perform(post("/api/v2/vendors/seed")
                         .header("X-Tenant-Id", "northstar")
                         .header("X-User-Id", "alice")
                         .header("X-User-Role", "SUBMITTER"))
@@ -58,7 +58,7 @@ class TransfersV1IntegrationTest {
                 }
                 """;
 
-        String createdBody = mockMvc.perform(post("/api/v1/transfers")
+        String createdBody = mockMvc.perform(post("/api/v2/transfers")
                         .contentType(MediaType.APPLICATION_JSON)
                         .header("Idempotency-Key", idempotencyKey)
                         .header("X-Tenant-Id", "northstar")
@@ -69,7 +69,7 @@ class TransfersV1IntegrationTest {
                 .andReturn().getResponse().getContentAsString();
         String transferId = objectMapper.readTree(createdBody).get("transferId").asText();
 
-        String duplicateBody = mockMvc.perform(post("/api/v1/transfers")
+        String duplicateBody = mockMvc.perform(post("/api/v2/transfers")
                         .contentType(MediaType.APPLICATION_JSON)
                         .header("Idempotency-Key", idempotencyKey)
                         .header("X-Tenant-Id", "northstar")
@@ -82,7 +82,7 @@ class TransfersV1IntegrationTest {
 
         sliceConfig.awaitLocalWorkflowIdle();
 
-        mockMvc.perform(post("/api/v1/transfers/{id}/gates/CALLBACK/PRIMARY/decision", transferId)
+        mockMvc.perform(post("/api/v2/transfers/{id}/gates/CALLBACK/PRIMARY/decision", transferId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .header("X-Tenant-Id", "northstar")
                         .header("X-User-Id", "alice")
@@ -90,7 +90,7 @@ class TransfersV1IntegrationTest {
                         .content("{\"decision\":\"APPROVE\",\"notes\":\"self approve attempt\"}"))
                 .andExpect(status().isForbidden());
 
-        mockMvc.perform(post("/api/v1/transfers/{id}/gates/CALLBACK/PRIMARY/decision", transferId)
+        mockMvc.perform(post("/api/v2/transfers/{id}/gates/CALLBACK/PRIMARY/decision", transferId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .header("X-Tenant-Id", "northstar")
                         .header("X-User-Id", "bob")
@@ -99,7 +99,7 @@ class TransfersV1IntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("PENDING_APPROVAL"));
 
-        mockMvc.perform(post("/api/v1/transfers/{id}/gates/APPROVAL/SLOT_1/decision", transferId)
+        mockMvc.perform(post("/api/v2/transfers/{id}/gates/APPROVAL/SLOT_1/decision", transferId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .header("X-Tenant-Id", "northstar")
                         .header("X-User-Id", "dave")
@@ -108,7 +108,7 @@ class TransfersV1IntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("PENDING_APPROVAL"));
 
-        String releasedBody = mockMvc.perform(post("/api/v1/transfers/{id}/gates/APPROVAL/SLOT_2/decision", transferId)
+        String releasedBody = mockMvc.perform(post("/api/v2/transfers/{id}/gates/APPROVAL/SLOT_2/decision", transferId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .header("X-Tenant-Id", "northstar")
                         .header("X-User-Id", "eve")

@@ -1,4 +1,4 @@
-package com.wireapproval.features.transfers.v1;
+package com.wireapproval.features.transfers.v2;
 
 import com.wireapproval.shared.crypto.AccountFingerprint;
 import com.wireapproval.shared.crypto.HashChainService;
@@ -65,7 +65,8 @@ class WireDomainPropertiesTest {
                 submittedRouting,
                 AccountFingerprint.sha256(submittedAccount),
                 submittedAt,
-                vendor);
+                vendor,
+                "northstar");
 
         assertTrue(assessment.riskScore() >= 0 && assessment.riskScore() <= 125);
         if (assessment.requiresCallback() || assessment.riskScore() >= 50) {
@@ -88,8 +89,8 @@ class WireDomainPropertiesTest {
         VendorProfile vendor = WireDomainFactories.buildVendor("021000021", "1002003001");
         String hash = AccountFingerprint.sha256("1002003001");
 
-        RiskAssessment lowScore = scoring.score(lower, "021000021", hash, submittedAt, vendor);
-        RiskAssessment highScore = scoring.score(higher, "021000021", hash, submittedAt, vendor);
+        RiskAssessment lowScore = scoring.score(lower, "021000021", hash, submittedAt, vendor, "northstar");
+        RiskAssessment highScore = scoring.score(higher, "021000021", hash, submittedAt, vendor, "northstar");
 
         assertTrue(highScore.riskScore() >= lowScore.riskScore());
     }

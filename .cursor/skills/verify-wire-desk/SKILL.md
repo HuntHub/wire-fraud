@@ -5,7 +5,7 @@ description: Launch the local Wire Desk (@Profile("local") API + Vite) or drive 
 
 # Verify Wire Desk
 
-Empirical proof for the Multi-Party Wire & Payment Approval Engine. Prefer this skill over hand-waving screenshots or unit tests alone when the user-visible desk or `/api/v1/*` workflow changes.
+Empirical proof for the Multi-Party Wire & Payment Approval Engine. Prefer this skill over hand-waving screenshots or unit tests alone when the user-visible desk or `/api/v2/*` workflow changes.
 
 ## Local vs live (two lanes)
 
@@ -77,21 +77,20 @@ Require health JSON with `"status":"ok"` and `"profile":"local"`, HTTP 200 from 
 ## Drive
 
 1. Read `.cursor/skills/verify-wire-desk/features/README.md`, then the feature file for the path under test.
-2. Prefer `./scripts/verify-ui` for the canonical Submit → Queue v1/v2 → Dossier release journey (it already encodes stable ARIA names and persona radios).
-3. For a single slice static gate without booting the desk: `./scripts/verify-feature <slice>/v<N>` (e.g. `queue/v2`, `transfers/v1`).
+2. Prefer `./scripts/verify-ui` for the canonical Submit → Queue v2 → Dossier v2 release journey (it already encodes stable ARIA names and persona radios).
+3. For a single slice static gate without booting the desk: `./scripts/verify-feature <slice>/v<N>` (e.g. `queue/v2`, `transfers/v2`).
 4. Full deterministic gate: `./scripts/verify`.
 
 Stable UI handles (from the desk):
 - Persona radios: accessible name matching `/alice.*SUBMITTER/i`, `/carol.*FINANCE_MANAGER/i`, etc.
 - Nav: buttons named `Submit`, `Queue`, `Dossier` (exact).
 - Submit: `#vendor`, `#amount`, button `Submit wire`, text `Wire accepted`.
-- Queue v1: `#status-filter`.
-- Queue v2 (`/?flags=queue_v2`): text `Open Wire Exposure`, tabs `Needs My Signature` / `Closed / Released`, button `/Quick-sign APPROVAL SLOT_1/i`, button `Approve gate`.
+- Queue v2: text `Open Wire Exposure`, tabs `Needs My Signature` / `Closed / Released`, button `/Quick-sign APPROVAL SLOT_1/i`, button `Approve gate`.
 - Dossier: text `APPROVED FOR RELEASE`, `SHA-256 HASH CHAIN VERIFIED`.
 
 ## Evidence
 
-- Scripted run writes under `.artifacts/ui-<epoch>/` (e.g. `01-submitted.png`, `02-queue-v1.png`, `03-queue-v2-triage.png`, `04-dossier-released.png`, plus `api.log` / `web.log`).
+- Scripted run writes under `.artifacts/ui-<epoch>/` (e.g. `01-submitted.png`, `02-queue-v2-triage.png`, `03-dossier-released.png`, plus `api.log` / `web.log`).
 - Proof standards: exercise the real operator path (persona switch + gate decision); capture both the action screen and the resulting status/hash-chain badge; responses must never contain `taskToken`.
 - Keep `.artifacts/` for the report — cleanup must not delete proof.
 

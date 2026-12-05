@@ -14,11 +14,10 @@ Cheap, repeatable invariant checks agents must re-run on relevant diffs.
 
 ## Covered code (sync)
 
-- `backend/src/main/java/com/wireapproval/features/transfers/v1/SegregationOfDuties.java`
-- `backend/src/main/java/com/wireapproval/features/transfers/v2/SegregationOfDuties.java` (clone; same rules)
+- `backend/src/main/java/com/wireapproval/features/transfers/v2/SegregationOfDuties.java`
 - `backend/src/main/java/com/wireapproval/shared/crypto/HashChainService.java`
 - Property tests: `WireDomainPropertiesTest`, `SegregationOfDutiesTest`
-- Integration: `TransfersV1IntegrationTest` (callback + parallel + `hashChainValid` + no `taskToken`)
+- Integration: `TransfersV2IntegrationTest` (callback + parallel + `hashChainValid` + no `taskToken`)
 
 Last confirmed sync: run `./scripts/verify-sod-hashchain` after pulling; update this line's intent when the covered files change intentionally.
 

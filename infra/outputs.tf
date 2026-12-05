@@ -12,7 +12,7 @@ output "audit_bucket_name" {
 }
 
 output "state_machine_arn" {
-  value = module.transfers_v1.state_machine_arn
+  value = module.transfers_v2.state_machine_arn
 }
 
 output "desk_url" {

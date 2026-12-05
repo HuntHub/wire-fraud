@@ -9,8 +9,8 @@
    - `api_gateway.tf`: HTTP API Gateway + shared Spring proxy Lambda (`com.wireapproval.platform.runtime.StreamLambdaHandler`) scoped via `STATE_MACHINE_ARN_PREFIX` (`WireApprovalStateMachine*`) so adding `v2..vN` never edits `api_gateway.tf`.
    - `moved.tf`: Preserves existing Terraform state addresses across module refactors without recreating AWS resources.
 2. **Thin Composition Manifest (`infra/main.tf`) & Versioned Feature Modules (`infra/modules/<slice>/v<N>/`):**
-   - `infra/modules/transfers/v1`: Worker Lambdas (`score`, `gate`, `finalize`, `rejection`, `quarantine` with `live` SnapStart aliases), `WireApprovalStateMachine` (`asl.tftpl`), and `/api/v1/transfers*` API Gateway routes.
-   - `infra/modules/vendors/v1`: `/api/v1/vendors*` API Gateway routes.
+   - `infra/modules/transfers/v2`: Worker Lambdas (`score`, `gate`, `finalize`, `rejection`, `quarantine` with `live` SnapStart aliases), `WireApprovalStateMachine` (`asl.tftpl`), and `/api/v2/transfers*` API Gateway routes.
+   - `infra/modules/vendors/v2`: `/api/v2/vendors*` API Gateway routes.
 
 ## Deployment & Versioning Safety
 - **Protected Stateful Resources:** Never apply a plan that destroys or replaces `aws_dynamodb_table.wire`, `module.transfers_v*.aws_sfn_state_machine.wire`, or `aws_s3_bucket.audit`. Stop and ask the user first.
