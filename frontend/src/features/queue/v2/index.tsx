@@ -93,14 +93,14 @@ export default function QueueFeatureV2({ onOpenDossier }: DeskSlotProps) {
 
   if (transfersQuery.isPending) {
     return (
-      <section aria-label="Queue v2 operator triage desk">
+      <section aria-label="Queue operator triage desk">
         <QueueTriageSkeleton />
       </section>
     );
   }
 
   return (
-    <section aria-label="Queue v2 operator triage desk">
+    <section aria-label="Queue operator triage desk">
       {activeError && (
         <p className="mb-4 border border-stamp/40 bg-[#F8E8E4] px-3 py-2 text-sm text-stamp" role="alert">
           {activeError}

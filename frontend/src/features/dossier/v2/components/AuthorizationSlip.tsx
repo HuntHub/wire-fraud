@@ -24,7 +24,7 @@ export function AuthorizationSlip({ persona, transfer, onSelectGate }: Authoriza
     <article className="perforation rounded-sm bg-card pl-6 shadow-slip ring-1 ring-line">
       <div className="grid gap-4 p-5 md:grid-cols-[minmax(0,1fr)_auto]">
         <div>
-          <p className="font-mono text-[11px] tracking-[0.18em] text-[#4C6578]">AUTHORIZATION SLIP · v2</p>
+          <p className="font-mono text-[11px] tracking-[0.18em] text-[#4C6578]">AUTHORIZATION SLIP</p>
           <h2 className="mt-1 text-2xl font-semibold">{transfer.vendorName}</h2>
           <p className="mt-2 font-mono text-xl">{money(transfer.amount, transfer.currency)}</p>
           <p className="mt-2 text-sm text-[#4C6578]">

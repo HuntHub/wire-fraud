@@ -63,7 +63,7 @@ export default function DossierFeatureV2({ selectedTransferId }: DeskSlotProps) 
           {activeError}
         </p>
       )}
-      <p className="font-mono text-[11px] tracking-[0.18em] text-[#4C6578]">DOSSIER v2 · GATE TIMELINE FIRST</p>
+      <p className="font-mono text-[11px] tracking-[0.18em] text-[#4C6578]">DOSSIER · GATE TIMELINE</p>
       <AuthorizationSlip
         persona={persona}
         transfer={transfer}

@@ -43,7 +43,7 @@ export function ExposureSummaryBar({ persona, transfers }: ExposureSummaryBarPro
   }
 
   return (
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Queue v2 triage summary">
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Queue triage summary">
       <div className="rounded-sm bg-card px-4 py-3 shadow-slip ring-1 ring-line">
         <p className="font-mono text-[11px] uppercase leading-snug tracking-wide text-[#4C6578]">
           Open Wire Exposure

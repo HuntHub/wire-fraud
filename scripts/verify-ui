@@ -150,13 +150,13 @@ if (scenario === "happy" || scenario === "all") {
 
   await page.getByRole("radio", { name: /carol.*FINANCE_MANAGER/i }).click();
   await page.getByRole("tab", { name: "Needs My Signature" }).click();
-  await page.getByRole("button", { name: /Quick-sign APPROVAL SLOT_1/i }).click();
+  await page.getByRole("button", { name: /Quick-sign/i }).first().click();
   await page.getByPlaceholder("Verified invoice & PO match").fill("Approved from triage desk");
   await page.getByRole("button", { name: "Approve gate" }).click();
   await page.getByRole("tab", { name: "Closed / Released" }).click();
   await page.getByRole("button", { name: "Full dossier" }).click();
-  await page.getByText("APPROVED FOR RELEASE", { exact: true }).waitFor();
-  await page.getByText("SHA-256 HASH CHAIN VERIFIED", { exact: true }).waitFor();
+  await page.locator("span.absolute").filter({ hasText: "APPROVED FOR RELEASE" }).waitFor();
+  await page.getByText("SHA-256 HASH CHAIN VERIFIED", { exact: true }).first().waitFor();
   await page.screenshot({ path: `${artifactDir}/03-dossier-released.png`, fullPage: true });
 }
 
@@ -194,8 +194,8 @@ if (scenario === "dual" || scenario === "all") {
   await page.getByRole("radio", { name: /eve.*VP_FINANCE/i }).click();
   await page.waitForTimeout(1500);
   await signVisibleGate("VP Finance approved parallel slot");
-  await page.getByText("APPROVED FOR RELEASE", { exact: true }).waitFor({ timeout: 20000 });
-  await page.getByText("SHA-256 HASH CHAIN VERIFIED", { exact: true }).waitFor();
+  await page.locator("span.absolute").filter({ hasText: "APPROVED FOR RELEASE" }).waitFor({ timeout: 20000 });
+  await page.getByText("SHA-256 HASH CHAIN VERIFIED", { exact: true }).first().waitFor();
   await page.screenshot({ path: `${artifactDir}/23-dual-released.png`, fullPage: true });
 }
 

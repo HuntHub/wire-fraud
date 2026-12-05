@@ -30,7 +30,7 @@ export function TriageToolbar({
     <div className="mt-4 flex flex-col gap-3 rounded-sm bg-card p-3 ring-1 ring-line lg:flex-row lg:items-end lg:justify-between">
       <div>
         <span className="block font-mono text-[11px] uppercase tracking-wider text-[#4C6578]">
-          Triage Lane (v2)
+          Triage Lane
         </span>
         <div className="mt-1.5 flex flex-wrap gap-1.5" role="tablist" aria-label="Triage lanes">
           {LANES.map((item) => {
@@ -54,10 +54,10 @@ export function TriageToolbar({
       </div>
 
       <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-end">
-        <label className="block w-full min-w-0 text-xs font-semibold text-[#314556] sm:w-auto" htmlFor="v2-sort">
+        <label className="block w-full min-w-0 text-xs font-semibold text-[#314556] sm:w-auto" htmlFor="triage-sort">
           Sort
           <select
-            id="v2-sort"
+            id="triage-sort"
             value={sortBy}
             onChange={(event) => onSortChange(event.target.value as TriageSort)}
             className="mt-1 block w-full min-w-0 rounded-sm border border-line bg-white px-2.5 py-1.5 text-base font-normal text-ink sm:min-w-[12rem]"
@@ -67,10 +67,10 @@ export function TriageToolbar({
             <option value="NEWEST">Newest first</option>
           </select>
         </label>
-        <label className="block w-full min-w-0 text-xs font-semibold text-[#314556] sm:w-auto" htmlFor="v2-search">
+        <label className="block w-full min-w-0 text-xs font-semibold text-[#314556] sm:w-auto" htmlFor="triage-search">
           Filter
           <input
-            id="v2-search"
+            id="triage-search"
             value={query}
             onChange={(event) => onQueryChange(event.target.value)}
             placeholder="Vendor, flag, or wire id"
