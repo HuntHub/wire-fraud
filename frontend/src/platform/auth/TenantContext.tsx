@@ -34,6 +34,7 @@ export function TenantProvider({ children }: { children: ReactNode }) {
   function setTenantId(tenantId: string) {
     const next = allowedTenants.find((candidate) => candidate.id === tenantId);
     if (next) {
+      registerTenantIdSupplier(() => next.id);
       setTenant(next);
     }
   }
