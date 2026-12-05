@@ -1,5 +1,6 @@
 package com.wireapproval.platform.identity;
 
+import com.wireapproval.shared.domain.Role;
 import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
@@ -10,6 +11,19 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CognitoJwtClaimsParserTest {
+    @Test
+    void tryRoleReadsRoleGroup() {
+        String authorization = cognitoBearer("""
+                {
+                  "token_use":"access",
+                  "username":"carol",
+                  "cognito:groups":["tenant_northstar","role_FINANCE_MANAGER"]
+                }
+                """);
+
+        assertEquals(Role.FINANCE_MANAGER, CognitoJwtClaimsParser.tryRole(authorization).orElseThrow());
+    }
+
     @Test
     void tryAllowedTenantsReadsTenantGroups() {
         String authorization = cognitoBearer("""

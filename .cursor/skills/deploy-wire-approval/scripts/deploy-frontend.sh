@@ -33,5 +33,5 @@ aws s3 sync frontend/dist "s3://${DESK_BUCKET}/" --delete
 aws cloudfront create-invalidation --distribution-id "$DIST_ID" --paths "/*" >/dev/null
 
 echo "Desk published: ${DESK_URL}"
-echo "Cognito user: $(terraform -chdir=infra output -raw cognito_operator_username)"
-echo "Sign in via Hosted UI, then use the persona bar as usual."
+echo "Cognito users: $(terraform -chdir=infra output -json cognito_persona_usernames 2>/dev/null || true) + $(terraform -chdir=infra output -raw cognito_operator_username)"
+echo "Sign in via Hosted UI as alice/carol/… — actor comes from the token (no persona spoofing)."

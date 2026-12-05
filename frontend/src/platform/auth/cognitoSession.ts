@@ -1,3 +1,5 @@
+import { PERSONAS, type Persona, type Role } from "../../shared/domain/types";
+
 const STORAGE_PREFIX = "wire-desk-cognito:";
 
 export type CognitoConfig = {
@@ -12,6 +14,14 @@ export type CognitoSession = {
   expiresAt: number;
   username: string;
 };
+
+const ROLE_VALUES = new Set<Role>([
+  "SUBMITTER",
+  "CALLBACK_OFFICER",
+  "FINANCE_MANAGER",
+  "CONTROLLER",
+  "VP_FINANCE",
+]);
 
 function configured(): CognitoConfig | null {
   const domain = import.meta.env.VITE_COGNITO_DOMAIN?.replace(/\/$/, "");
@@ -179,20 +189,41 @@ function decodeJwtPayload(token: string): JwtPayload | null {
   }
 }
 
-/** Tenant ids from Cognito group names {@code tenant_<id>} on access/id token. */
-export function allowedTenantsFromSession(session: CognitoSession | null): string[] | null {
-  if (!session) return null;
-  const groups = [
+function groupsFromSession(session: CognitoSession): string[] {
+  return [
     ...(decodeJwtPayload(session.accessToken)?.["cognito:groups"] ?? []),
     ...(decodeJwtPayload(session.idToken)?.["cognito:groups"] ?? []),
   ];
+}
+
+/** Tenant ids from Cognito group names {@code tenant_<id>} on access/id token. */
+export function allowedTenantsFromSession(session: CognitoSession | null): string[] | null {
+  if (!session) return null;
   const tenants = [
     ...new Set(
-      groups
+      groupsFromSession(session)
         .filter((group) => group.startsWith("tenant_"))
         .map((group) => group.slice("tenant_".length))
         .filter((id) => id.length > 0),
     ),
   ];
   return tenants.length > 0 ? tenants : null;
+}
+
+/** Desk persona derived from Cognito username + {@code role_<ROLE>} group (matches API resolver). */
+export function personaFromSession(session: CognitoSession | null): Persona | null {
+  if (!session) return null;
+  const roleGroup = groupsFromSession(session).find((group) => group.startsWith("role_"));
+  if (!roleGroup) return null;
+  const roleRaw = roleGroup.slice("role_".length);
+  if (!ROLE_VALUES.has(roleRaw as Role)) return null;
+  const role = roleRaw as Role;
+  const known = PERSONAS.find((persona) => persona.userId === session.username && persona.role === role);
+  if (known) return known;
+  return {
+    userId: session.username,
+    name: session.username,
+    role,
+    duty: role.replaceAll("_", " ").toLowerCase(),
+  };
 }

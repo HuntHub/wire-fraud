@@ -11,9 +11,9 @@ import java.util.List;
 /**
  * Sole reader of caller identity headers / bearer tokens.
  * Local desk: {@code X-User-Id}, {@code X-User-Role}, and required {@code X-Tenant-Id}.
- * AWS: Cognito JWT required at API Gateway; tenant allow-list comes from {@code cognito:groups}
- * ({@code tenant_<id>}); {@code X-Tenant-Id} only selects among allowed tenants.
- * Persona headers may still select the demo actor after Cognito login.
+ * AWS: Cognito JWT required at API Gateway; tenant allow-list from {@code tenant_<id>} groups;
+ * actor id + role from the token only ({@code role_<ROLE>} groups or {@code custom:role}).
+ * Persona headers are ignored when a Cognito JWT is present.
  */
 @Component
 public class RequestIdentityResolver {
@@ -24,14 +24,11 @@ public class RequestIdentityResolver {
 
         if (CognitoJwtClaimsParser.looksLikeCognito(authorization)) {
             String tenantId = resolveCognitoTenant(authorization, request);
-            if (headerUserId != null && headerRole != null) {
-                return new ActorContext(headerUserId, parseRole(headerRole), tenantId);
-            }
             String userId = CognitoJwtClaimsParser.tryUserId(authorization)
                     .orElseThrow(() -> new UnauthorizedException("Cognito token missing subject."));
             Role role = CognitoJwtClaimsParser.tryRole(authorization)
                     .orElseThrow(() -> new UnauthorizedException(
-                            "Cognito token has no role claim; send X-User-Role for desk personas."));
+                            "Cognito token has no role group (expected role_<ROLE>)."));
             return new ActorContext(userId, role, tenantId);
         }
 

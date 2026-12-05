@@ -25,12 +25,13 @@ function baseUrl(): string {
 
 export async function apiRequest<T>(persona: Persona, path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
-  headers.set("x-user-id", persona.userId);
-  headers.set("x-user-role", persona.role);
   headers.set("x-tenant-id", tenantIdSupplier());
   const session = readSession();
   if (session?.accessToken) {
     headers.set("authorization", `Bearer ${session.accessToken}`);
+  } else {
+    headers.set("x-user-id", persona.userId);
+    headers.set("x-user-role", persona.role);
   }
   if (init.body) {
     headers.set("content-type", "application/json");

@@ -111,6 +111,117 @@ resource "aws_cognito_user_in_group" "desk_operator_harbor" {
   username     = aws_cognito_user.desk_operator.username
 }
 
+locals {
+  desk_role_groups = {
+    SUBMITTER        = "Submits wires"
+    CALLBACK_OFFICER = "Calls the number on file"
+    FINANCE_MANAGER  = "First signature"
+    CONTROLLER       = "Controller signature"
+    VP_FINANCE       = "High-risk second signature"
+  }
+
+  desk_personas = {
+    alice = { role = "SUBMITTER", email = "alice@example.com" }
+    bob   = { role = "CALLBACK_OFFICER", email = "bob@example.com" }
+    carol = { role = "FINANCE_MANAGER", email = "carol@example.com" }
+    dave  = { role = "CONTROLLER", email = "dave@example.com" }
+    eve   = { role = "VP_FINANCE", email = "eve@example.com" }
+  }
+}
+
+resource "aws_cognito_user_group" "role" {
+  for_each     = local.desk_role_groups
+  name         = "role_${each.key}"
+  user_pool_id = aws_cognito_user_pool.desk.id
+  description  = "Desk role allow-list: ${each.key} — ${each.value}"
+}
+
+resource "aws_cognito_user_in_group" "desk_operator_role" {
+  user_pool_id = aws_cognito_user_pool.desk.id
+  group_name   = aws_cognito_user_group.role["CONTROLLER"].name
+  username     = aws_cognito_user.desk_operator.username
+}
+
+resource "aws_cognito_user" "persona" {
+  for_each = local.desk_personas
+
+  user_pool_id       = aws_cognito_user_pool.desk.id
+  username           = each.key
+  temporary_password = var.desk_operator_temporary_password
+  message_action     = "SUPPRESS"
+
+  attributes = {
+    email          = each.value.email
+    email_verified = "true"
+  }
+}
+
+resource "aws_cognito_user_in_group" "persona_northstar" {
+  for_each     = local.desk_personas
+  user_pool_id = aws_cognito_user_pool.desk.id
+  group_name   = aws_cognito_user_group.tenant_northstar.name
+  username     = aws_cognito_user.persona[each.key].username
+}
+
+resource "aws_cognito_user_in_group" "persona_harbor" {
+  for_each     = local.desk_personas
+  user_pool_id = aws_cognito_user_pool.desk.id
+  group_name   = aws_cognito_user_group.tenant_harbor.name
+  username     = aws_cognito_user.persona[each.key].username
+}
+
+resource "aws_cognito_user_in_group" "persona_role" {
+  for_each     = local.desk_personas
+  user_pool_id = aws_cognito_user_pool.desk.id
+  group_name   = aws_cognito_user_group.role[each.value.role].name
+  username     = aws_cognito_user.persona[each.key].username
+}
+
+# Hosted UI + live drive need a permanent password (temporary forces a change challenge).
+resource "terraform_data" "persona_permanent_password" {
+  for_each = local.desk_personas
+
+  input = {
+    pool = aws_cognito_user_pool.desk.id
+    user = aws_cognito_user.persona[each.key].username
+  }
+
+  provisioner "local-exec" {
+    interpreter = ["/bin/bash", "-c"]
+    command     = <<-EOT
+      aws cognito-idp admin-set-user-password \
+        --user-pool-id '${aws_cognito_user_pool.desk.id}' \
+        --username '${each.key}' \
+        --password "$COGNITO_DEMO_PASSWORD" \
+        --permanent
+    EOT
+    environment = {
+      COGNITO_DEMO_PASSWORD = var.desk_operator_temporary_password
+    }
+  }
+}
+
+resource "terraform_data" "desk_operator_permanent_password" {
+  input = {
+    pool = aws_cognito_user_pool.desk.id
+    user = aws_cognito_user.desk_operator.username
+  }
+
+  provisioner "local-exec" {
+    interpreter = ["/bin/bash", "-c"]
+    command     = <<-EOT
+      aws cognito-idp admin-set-user-password \
+        --user-pool-id '${aws_cognito_user_pool.desk.id}' \
+        --username '${var.desk_operator_username}' \
+        --password "$COGNITO_DEMO_PASSWORD" \
+        --permanent
+    EOT
+    environment = {
+      COGNITO_DEMO_PASSWORD = var.desk_operator_temporary_password
+    }
+  }
+}
+
 resource "aws_apigatewayv2_authorizer" "cognito" {
   api_id           = aws_apigatewayv2_api.http.id
   authorizer_type  = "JWT"

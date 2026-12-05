@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { CognitoAuthProvider, useCognitoAuth } from "../auth/CognitoAuthContext";
 import { PersonaProvider } from "../auth/PersonaContext";
+import { personaFromSession } from "../auth/cognitoSession";
 import { TenantProvider } from "../auth/TenantContext";
 import { FlagProvider } from "../flags/FlagContext";
 import { DeskShell } from "./DeskShell";
@@ -29,6 +30,7 @@ function AuthGate({ children }: { children: ReactNode }) {
         <h1 className="text-2xl font-semibold">Wire Desk</h1>
         <p className="text-sm text-[#314556]">
           Sign in with Cognito to reach the hosted API. Anonymous callers cannot start Step Functions workflows.
+          Use alice, bob, carol, dave, or eve (temporary password from Terraform).
         </p>
         {auth.error && (
           <p className="border border-stamp/40 bg-[#F8E8E4] px-3 py-2 text-sm text-stamp" role="alert">
@@ -41,6 +43,24 @@ function AuthGate({ children }: { children: ReactNode }) {
           onClick={() => void auth.login()}
         >
           Sign in with Cognito
+        </button>
+      </main>
+    );
+  }
+  if (!personaFromSession(auth.session)) {
+    return (
+      <main className="mx-auto flex min-h-screen w-full min-w-0 max-w-lg flex-col justify-center gap-4 p-6 sm:p-8">
+        <h1 className="text-2xl font-semibold">Wire Desk</h1>
+        <p className="border border-stamp/40 bg-[#F8E8E4] px-3 py-2 text-sm text-stamp" role="alert">
+          Signed in as {auth.session.username}, but this Cognito user has no role_* group. Sign out and use a
+          persona user (alice…eve) or desk-operator.
+        </p>
+        <button
+          type="button"
+          className="rounded-sm bg-fed px-4 py-2 text-sm font-semibold text-white"
+          onClick={() => auth.logout()}
+        >
+          Sign out
         </button>
       </main>
     );

@@ -14,7 +14,7 @@
 ## Shared & Platform Foundations
 - **Frontend Shared (`frontend/src/shared/`):** `domain/types.ts`, `domain/eligibility.ts`, `ui/{StatusStamp,FormField,DetailItem,Skeleton}.tsx`.
 - **Frontend Platform (`frontend/src/platform/`):** `api/httpClient.ts`, `auth/{PersonaContext,TenantContext,CognitoAuthContext,cognitoSession}`, `rbac/RequireRole.tsx`, `flags/FlagContext.tsx`, `shell/{DeskShell,FeatureSlot,App}.tsx`.
-- **Multi-tenant desk (phase 1):** Desk callers send `X-Tenant-Id` (`northstar` = Northstar Capital, `harbor` = Harbor Fund). Cognito JWT tenants come from groups `tenant_northstar` / `tenant_harbor` (selection only); local still requires the header. `transfers/v2` list/get/create/decide are tenant-isolated; workers load by transfer id without tenant scope.
+- **Multi-tenant desk:** Desk callers send `X-Tenant-Id` (`northstar` / `harbor`). Cognito JWT tenants from `tenant_<id>` groups (selection only); actor id + role from the token (`role_<ROLE>` groups) — persona headers are ignored under Cognito. Local keeps the persona switcher + required `X-Tenant-Id`.
 - **Policy packs (transfers/v2):** `TenantPolicyPacks` — Northstar medium ≥$20k / high >$100k; Harbor medium ≥$10k / high >$50k. Scoring uses `findTenantId`; submit preview mirrors packs.
 - **Tenant vendor master (vendors/v2):** Dynamo/InMemory PK `TENANT#{tenantId}#VENDOR#{vendorId}`; seeds partitioned (northstar: acme/northstar-fund/summit; harbor: harbor-custody). Cross-tenant `vendorId` resolves empty → `NEW_BENEFICIARY` scoring path.
 - **Backend Shared (`com.wireapproval.shared`):** `domain/*` records/enums, `crypto/{AccountFingerprint,HashChainService,Timestamps}`, `error/*`.

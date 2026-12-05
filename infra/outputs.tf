@@ -43,3 +43,8 @@ output "cognito_hosted_ui_domain" {
 output "cognito_operator_username" {
   value = var.desk_operator_username
 }
+
+output "cognito_persona_usernames" {
+  description = "Demo Cognito users (role from role_* group). Temporary password matches desk_operator_temporary_password."
+  value       = sort(keys(aws_cognito_user.persona))
+}

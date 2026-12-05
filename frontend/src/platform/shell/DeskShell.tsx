@@ -35,7 +35,7 @@ function nyClock(now: Date): string {
 }
 
 export function DeskShell() {
-  const { persona, setPersona } = usePersona();
+  const { persona, setPersona, lockedToSession } = usePersona();
   const { tenant, allowedTenants, setTenantId } = useTenant();
   const cognito = useCognitoAuth();
   const activeFlags = useActiveFlags();
@@ -144,32 +144,45 @@ export function DeskShell() {
               );
             })}
           </div>
-          <div className="flex min-w-0 flex-wrap gap-2" role="radiogroup" aria-label="Operator">
-            {PERSONAS.map((candidate) => {
-              const active = candidate.userId === persona.userId;
-              return (
-                <button
-                  key={candidate.userId}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  onClick={() => setPersona(candidate)}
-                  className={`w-[calc(50%-0.25rem)] max-w-[11rem] rounded-sm border px-3 py-2 text-left sm:w-[11rem] ${
-                    active
-                      ? "border-[#F4C56D] bg-[#1C4E7D] text-white"
-                      : "border-[#35597A] bg-transparent text-[#D5E4F2]"
-                  }`}
-                >
-                  <span className="block font-mono text-[11px] tracking-wider">::{candidate.userId}</span>
-                  <span className="mt-1 block text-sm">{candidate.name}</span>
-                  <span className="block truncate text-xs text-[#A9C6DE]">{candidate.duty}</span>
-                  <span className="mt-1 block truncate font-mono text-[10px] tracking-wide text-[#8FB4D4]">
-                    {candidate.role}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+          {lockedToSession ? (
+            <div className="rounded-sm border border-[#F4C56D] bg-[#1C4E7D] px-3 py-2 text-left sm:max-w-sm">
+              <p className="font-mono text-[11px] tracking-wider text-[#F4C56D]">SIGNED IN</p>
+              <p className="mt-1 font-mono text-[11px] tracking-wider">::{persona.userId}</p>
+              <p className="mt-1 text-sm text-white">{persona.name}</p>
+              <p className="block truncate text-xs text-[#A9C6DE]">{persona.duty}</p>
+              <p className="mt-1 truncate font-mono text-[10px] tracking-wide text-[#8FB4D4]">{persona.role}</p>
+              <p className="mt-2 text-xs text-[#A9C6DE]">
+                Actor comes from Cognito. Sign out and sign in as another operator to change role.
+              </p>
+            </div>
+          ) : (
+            <div className="flex min-w-0 flex-wrap gap-2" role="radiogroup" aria-label="Operator">
+              {PERSONAS.map((candidate) => {
+                const active = candidate.userId === persona.userId;
+                return (
+                  <button
+                    key={candidate.userId}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => setPersona(candidate)}
+                    className={`w-[calc(50%-0.25rem)] max-w-[11rem] rounded-sm border px-3 py-2 text-left sm:w-[11rem] ${
+                      active
+                        ? "border-[#F4C56D] bg-[#1C4E7D] text-white"
+                        : "border-[#35597A] bg-transparent text-[#D5E4F2]"
+                    }`}
+                  >
+                    <span className="block font-mono text-[11px] tracking-wider">::{candidate.userId}</span>
+                    <span className="mt-1 block text-sm">{candidate.name}</span>
+                    <span className="block truncate text-xs text-[#A9C6DE]">{candidate.duty}</span>
+                    <span className="mt-1 block truncate font-mono text-[10px] tracking-wide text-[#8FB4D4]">
+                      {candidate.role}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       </header>
 

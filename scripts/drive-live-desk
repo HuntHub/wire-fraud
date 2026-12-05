@@ -14,13 +14,12 @@ DESK_URL="${LIVE_DESK_URL:-}"
 
 usage() {
   cat <<'EOF'
-Usage: WIRE_DESK_LIVE=1 LIVE_DESK_USER=... LIVE_DESK_PASSWORD=... ./scripts/drive-live-desk --yes [options]
+Usage: WIRE_DESK_LIVE=1 LIVE_DESK_PASSWORD=... ./scripts/drive-live-desk --yes [options]
 
 Required safety gates:
   WIRE_DESK_LIVE=1          Must be set (refuses otherwise)
   --yes                     Acknowledge writing to live AWS tables / SFN
-  LIVE_DESK_USER            Cognito username (e.g. desk-operator)
-  LIVE_DESK_PASSWORD        Cognito password
+  LIVE_DESK_PASSWORD        Shared Cognito password for alice/bob/carol/dave/eve
 
 Options:
   --scenario dual|happy|reject   Default: dual
@@ -28,6 +27,7 @@ Options:
   --amount <dollars>             Override scenario default amount
   --desk-url <url>               Default: terraform output -raw desk_url (or LIVE_DESK_URL)
 
+Actor identity comes from Cognito (role_* groups). The drive re-logins as alice → bob/carol/…; persona radios are not used on the hosted desk.
 This script populates real DynamoDB / Step Functions. Use ./scripts/verify-ui for local-only proof.
 EOF
 }
@@ -92,10 +92,12 @@ if [[ "$YES" -ne 1 ]]; then
   exit 1
 fi
 
-if [[ -z "${LIVE_DESK_USER:-}" || -z "${LIVE_DESK_PASSWORD:-}" ]]; then
-  echo "Refusing: set LIVE_DESK_USER and LIVE_DESK_PASSWORD." >&2
+if [[ -z "${LIVE_DESK_PASSWORD:-}" ]]; then
+  echo "Refusing: set LIVE_DESK_PASSWORD (shared demo password for alice…eve)." >&2
   exit 1
 fi
+# Optional; scenarios re-login as alice/bob/carol/…. Default alice.
+LIVE_DESK_USER="${LIVE_DESK_USER:-alice}"
 
 case "$SCENARIO" in
   dual|happy|reject) ;;
@@ -183,27 +185,41 @@ page.on("console", (msg) => {
   }
 });
 
-async function cognitoLogin() {
+async function cognitoLoginAs(user) {
   await page.goto(webUrl, { waitUntil: "domcontentloaded" });
+  const signOut = page.getByRole("button", { name: /Sign out/i });
+  if (await signOut.count()) {
+    await signOut.click();
+    await page.getByRole("button", { name: /Sign in with Cognito/i }).waitFor({ timeout: 60000 });
+  }
   const signIn = page.getByRole("button", { name: /Sign in with Cognito/i });
-  if (await signIn.count()) {
-    await signIn.click();
-    await page.getByRole("textbox", { name: /Username/i }).waitFor({ timeout: 30000 });
-    await page.getByRole("textbox", { name: /Username/i }).fill(username);
-    await page.locator('input[type="password"]').fill(password);
+  await signIn.waitFor({ timeout: 30000 });
+  await signIn.click();
+  await page.getByRole("textbox", { name: /Username/i }).waitFor({ timeout: 30000 });
+  await page.getByRole("textbox", { name: /Username/i }).fill(user);
+  await page.locator('input[type="password"]').fill(password);
+  await page.locator('input[type="submit"]').click();
+  // First-login password challenge (should be rare after terraform permanent password).
+  const newPassword = page.getByRole("textbox", { name: /New Password/i });
+  if (await newPassword.count()) {
+    await newPassword.fill(password);
+    const confirm = page.getByRole("textbox", { name: /Confirm Password|Confirm/i });
+    if (await confirm.count()) {
+      await confirm.fill(password);
+    }
     await page.locator('input[type="submit"]').click();
   }
-  await page.getByRole("radio", { name: /alice.*SUBMITTER/i }).waitFor({ timeout: 60000 });
+  await page.getByText("SIGNED IN", { exact: false }).waitFor({ timeout: 60000 });
+  await page.getByText(`::${user}`, { exact: false }).waitFor({ timeout: 15000 });
 }
 
 async function selectTenant() {
   await page.getByRole("button", { name: tenantButtonName }).click();
-  await page.getByRole("radio", { name: /alice.*SUBMITTER/i }).waitFor({ timeout: 15000 });
+  await page.getByText("SIGNED IN", { exact: false }).waitFor({ timeout: 15000 });
 }
 
 async function submitWire(wireAmount) {
   await page.getByRole("button", { name: "Submit", exact: true }).click();
-  await page.getByRole("radio", { name: /alice.*SUBMITTER/i }).click();
   await page.locator("#vendor option", { hasText: "Acme Capital LP" }).waitFor({ state: "attached", timeout: 30000 });
   await page.fill("#amount", wireAmount);
   await page.getByRole("button", { name: "Submit wire" }).click();
@@ -216,6 +232,15 @@ async function openDossierFromSubmit() {
     await page.getByRole("button", { name: "Dossier", exact: true }).click();
     await page.getByText("AUTHORIZATION SLIP", { exact: false }).waitFor({ timeout: 30000 });
   });
+}
+
+/** After Cognito re-login, desk React state is cold — open dossier via queue search. */
+async function openDossierByTransferId(id) {
+  await page.getByRole("button", { name: "Queue", exact: true }).click();
+  await page.getByLabel(/Filter/i).fill(id);
+  await page.getByRole("button", { name: "Full dossier" }).first().waitFor({ timeout: 30000 });
+  await page.getByRole("button", { name: "Full dossier" }).first().click();
+  await page.getByText("AUTHORIZATION SLIP", { exact: false }).waitFor({ timeout: 30000 });
 }
 
 async function waitForGateButton() {
@@ -242,30 +267,35 @@ function extractTransferId() {
   return match ? match[0] : null;
 }
 
-await cognitoLogin();
+await cognitoLoginAs(username === "desk-operator" ? "alice" : username);
 await selectTenant();
 
 let transferId = null;
 let finalStatus = null;
 
 if (scenario === "dual") {
+  await cognitoLoginAs("alice");
+  await selectTenant();
   await submitWire(amount);
   transferId = await page.evaluate(extractTransferId);
   await page.screenshot({ path: path.join(artifactDir, "20-dual-submitted.png"), fullPage: true });
   await openDossierFromSubmit();
 
-  await page.getByRole("radio", { name: /bob.*CALLBACK/i }).click();
-  await page.waitForTimeout(2000);
+  await cognitoLoginAs("bob");
+  await selectTenant();
+  await openDossierByTransferId(transferId);
   await signVisibleGate("Spoke with Jordan Hale on file");
   await page.screenshot({ path: path.join(artifactDir, "21-callback-done.png"), fullPage: true });
 
-  await page.getByRole("radio", { name: /dave.*CONTROLLER/i }).click();
-  await page.waitForTimeout(2000);
+  await cognitoLoginAs("dave");
+  await selectTenant();
+  await openDossierByTransferId(transferId);
   await signVisibleGate("Controller approved parallel slot");
   await page.screenshot({ path: path.join(artifactDir, "22-slot1-done.png"), fullPage: true });
 
-  await page.getByRole("radio", { name: /eve.*VP_FINANCE/i }).click();
-  await page.waitForTimeout(2000);
+  await cognitoLoginAs("eve");
+  await selectTenant();
+  await openDossierByTransferId(transferId);
   await signVisibleGate("VP Finance approved parallel slot");
   await page.getByText("APPROVED FOR RELEASE", { exact: true }).waitFor({ timeout: 90000 });
   await page.getByText("SHA-256 HASH CHAIN VERIFIED", { exact: true }).waitFor({ timeout: 30000 });
@@ -274,15 +304,18 @@ if (scenario === "dual") {
 }
 
 if (scenario === "happy") {
+  await cognitoLoginAs("alice");
+  await selectTenant();
   await submitWire(amount);
   transferId = await page.evaluate(extractTransferId);
   await page.screenshot({ path: path.join(artifactDir, "01-submitted.png"), fullPage: true });
+
+  await cognitoLoginAs("carol");
+  await selectTenant();
   await page.getByRole("button", { name: "Queue", exact: true }).click();
   await page.getByText("Open Wire Exposure").waitFor({ timeout: 30000 });
-  await page.getByRole("radio", { name: /carol.*FINANCE_MANAGER/i }).click();
-  await page.waitForTimeout(1500);
   await page.getByRole("tab", { name: "Needs My Signature" }).click();
-  await page.getByRole("button", { name: /Quick-sign APPROVAL SLOT_1/i }).click();
+  await page.getByRole("button", { name: /Quick-sign/i }).first().click();
   await page.getByPlaceholder("Verified invoice & PO match").fill("Approved from triage desk");
   await page.getByRole("button", { name: "Approve gate" }).click();
   await page.getByRole("tab", { name: "Closed / Released" }).click();
@@ -294,11 +327,15 @@ if (scenario === "happy") {
 }
 
 if (scenario === "reject") {
+  await cognitoLoginAs("alice");
+  await selectTenant();
   await submitWire(amount);
   transferId = await page.evaluate(extractTransferId);
   await openDossierFromSubmit();
-  await page.getByRole("radio", { name: /carol.*FINANCE_MANAGER/i }).click();
-  await page.waitForTimeout(2000);
+
+  await cognitoLoginAs("carol");
+  await selectTenant();
+  await openDossierByTransferId(transferId);
   await waitForGateButton();
   await page.getByRole("button", { name: /Sign this gate/i }).first().click();
   const notesBox = page.locator("#decision-notes");

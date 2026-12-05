@@ -18,22 +18,22 @@ class RequestIdentityResolverTest {
     @Test
     void cognitoRejectsForeignTenant() {
         MockHttpServletRequest request = new MockHttpServletRequest();
-        request.addHeader("Authorization", cognitoBearer("tenant_northstar"));
+        request.addHeader("Authorization", cognitoBearer("desk-operator", "tenant_northstar", "role_CONTROLLER"));
         request.addHeader("X-Tenant-Id", "harbor");
-        request.addHeader("X-User-Id", "alice");
-        request.addHeader("X-User-Role", "SUBMITTER");
 
         UnauthorizedException ex = assertThrows(UnauthorizedException.class, () -> resolver.resolve(request));
         assertEquals("Tenant is not allowed for this identity.", ex.getMessage());
     }
 
     @Test
-    void cognitoAllowsListedTenantWithPersonaHeaders() {
+    void cognitoUsesTokenActorAndIgnoresPersonaHeaders() {
         MockHttpServletRequest request = new MockHttpServletRequest();
-        request.addHeader("Authorization", cognitoBearer("tenant_northstar", "tenant_harbor"));
+        request.addHeader(
+                "Authorization",
+                cognitoBearer("carol", "tenant_northstar", "tenant_harbor", "role_FINANCE_MANAGER"));
         request.addHeader("X-Tenant-Id", "harbor");
-        request.addHeader("X-User-Id", "carol");
-        request.addHeader("X-User-Role", "FINANCE_MANAGER");
+        request.addHeader("X-User-Id", "eve");
+        request.addHeader("X-User-Role", "VP_FINANCE");
 
         ActorContext actor = resolver.resolve(request);
 
@@ -45,13 +45,23 @@ class RequestIdentityResolverTest {
     @Test
     void cognitoDefaultsToSoleAllowedTenantWhenHeaderAbsent() {
         MockHttpServletRequest request = new MockHttpServletRequest();
-        request.addHeader("Authorization", cognitoBearer("tenant_harbor"));
-        request.addHeader("X-User-Id", "alice");
-        request.addHeader("X-User-Role", "SUBMITTER");
+        request.addHeader("Authorization", cognitoBearer("alice", "tenant_harbor", "role_SUBMITTER"));
 
         ActorContext actor = resolver.resolve(request);
 
         assertEquals("harbor", actor.tenantId());
+        assertEquals("alice", actor.userId());
+        assertEquals(Role.SUBMITTER, actor.role());
+    }
+
+    @Test
+    void cognitoRejectsMissingRoleGroup() {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.addHeader("Authorization", cognitoBearer("desk-operator", "tenant_northstar"));
+        request.addHeader("X-Tenant-Id", "northstar");
+
+        UnauthorizedException ex = assertThrows(UnauthorizedException.class, () -> resolver.resolve(request));
+        assertEquals("Cognito token has no role group (expected role_<ROLE>).", ex.getMessage());
     }
 
     @Test
@@ -78,7 +88,7 @@ class RequestIdentityResolverTest {
         assertEquals(Role.SUBMITTER, actor.role());
     }
 
-    private static String cognitoBearer(String... groups) {
+    private static String cognitoBearer(String username, String... groups) {
         StringBuilder groupJson = new StringBuilder();
         for (int i = 0; i < groups.length; i++) {
             if (i > 0) {
@@ -89,10 +99,10 @@ class RequestIdentityResolverTest {
         String payloadJson = """
                 {
                   "token_use":"access",
-                  "username":"desk-operator",
+                  "username":"%s",
                   "cognito:groups":[%s]
                 }
-                """.formatted(groupJson);
+                """.formatted(username, groupJson);
         String header = Base64.getUrlEncoder().withoutPadding()
                 .encodeToString("{\"alg\":\"none\"}".getBytes(StandardCharsets.UTF_8));
         String payload = Base64.getUrlEncoder().withoutPadding()
