@@ -13,7 +13,7 @@ export function FormField({ label, value, onChange, inputMode }: FormFieldProps)
       <input
         id={id}
         inputMode={inputMode}
-        className="mt-1 w-full rounded-sm border border-line bg-white px-3 py-2 font-mono text-sm font-normal"
+        className="mt-1 w-full min-w-0 max-w-full rounded-sm border border-line bg-white px-3 py-2 font-mono text-sm font-normal"
         value={value}
         onChange={(event) => onChange(event.target.value)}
       />

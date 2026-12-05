@@ -81,8 +81,8 @@ export function DeskShell() {
   }
 
   return (
-    <div className="min-h-screen min-w-0 overflow-x-clip text-ink">
-      <header className="bg-deep text-[#D5E4F2]">
+    <div className="min-h-screen w-full min-w-0 overflow-x-hidden overscroll-x-none text-ink">
+      <header className="w-full overflow-x-hidden bg-deep text-[#D5E4F2]">
         <div className="mx-auto flex w-full min-w-0 max-w-6xl flex-col gap-4 px-4 py-4 md:px-6">
           <div className="flex min-w-0 flex-wrap items-end justify-between gap-3">
             <div className="min-w-0">
@@ -144,11 +144,7 @@ export function DeskShell() {
               );
             })}
           </div>
-          <div
-            className="flex min-w-0 gap-2 overflow-x-auto overscroll-x-contain pb-1 [-webkit-overflow-scrolling:touch]"
-            role="radiogroup"
-            aria-label="Operator"
-          >
+          <div className="flex min-w-0 flex-wrap gap-2" role="radiogroup" aria-label="Operator">
             {PERSONAS.map((candidate) => {
               const active = candidate.userId === persona.userId;
               return (
@@ -158,7 +154,7 @@ export function DeskShell() {
                   role="radio"
                   aria-checked={active}
                   onClick={() => setPersona(candidate)}
-                  className={`w-[9.75rem] shrink-0 rounded-sm border px-3 py-2 text-left sm:w-[11rem] ${
+                  className={`w-[calc(50%-0.25rem)] max-w-[11rem] rounded-sm border px-3 py-2 text-left sm:w-[11rem] ${
                     active
                       ? "border-[#F4C56D] bg-[#1C4E7D] text-white"
                       : "border-[#35597A] bg-transparent text-[#D5E4F2]"

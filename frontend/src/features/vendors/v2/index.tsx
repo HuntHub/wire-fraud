@@ -106,36 +106,38 @@ export default function VendorsDirectoryV2(props: DeskSlotProps) {
           {vendors.map((vendor) => (
             <li
               key={vendor.vendorId}
-              className="grid gap-1 px-4 py-3 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_auto_auto_auto]"
+              className="grid min-w-0 gap-2 px-4 py-3 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_auto]"
             >
-              <div>
-                <p className="font-semibold">{vendor.legalName}</p>
-                <p className="font-mono text-xs text-[#4C6578]">{vendor.vendorId}</p>
+              <div className="min-w-0">
+                <p className="font-semibold break-words">{vendor.legalName}</p>
+                <p className="font-mono text-xs break-all text-[#4C6578]">{vendor.vendorId}</p>
               </div>
-              <div className="text-sm text-[#314556]">
-                <p>{vendor.callbackContactName}</p>
-                <p className="font-mono text-xs">{vendor.verifiedCallbackPhone}</p>
+              <div className="min-w-0 text-sm text-[#314556]">
+                <p className="break-words">{vendor.callbackContactName}</p>
+                <p className="font-mono text-xs break-all">{vendor.verifiedCallbackPhone}</p>
               </div>
-              <p className="font-mono text-xs text-[#4C6578]">ABA {vendor.verifiedRoutingNumber}</p>
-              <RequireRole allow={["FINANCE_MANAGER", "CONTROLLER"]}>
-                <button
-                  type="button"
-                  className="justify-self-end text-sm font-semibold text-fed underline"
-                  onClick={() => beginEdit(vendor)}
-                >
-                  Edit
-                </button>
-              </RequireRole>
-              <RequireRole allow={["FINANCE_MANAGER", "CONTROLLER"]}>
-                <button
-                  type="button"
-                  className="justify-self-end text-sm font-semibold text-stamp underline disabled:opacity-60"
-                  disabled={deactivateMutation.isPending}
-                  onClick={() => deactivateMutation.mutate(vendor.vendorId)}
-                >
-                  Deactivate
-                </button>
-              </RequireRole>
+              <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 sm:justify-end">
+                <p className="font-mono text-xs text-[#4C6578]">ABA {vendor.verifiedRoutingNumber}</p>
+                <RequireRole allow={["FINANCE_MANAGER", "CONTROLLER"]}>
+                  <button
+                    type="button"
+                    className="text-sm font-semibold text-fed underline"
+                    onClick={() => beginEdit(vendor)}
+                  >
+                    Edit
+                  </button>
+                </RequireRole>
+                <RequireRole allow={["FINANCE_MANAGER", "CONTROLLER"]}>
+                  <button
+                    type="button"
+                    className="text-sm font-semibold text-stamp underline disabled:opacity-60"
+                    disabled={deactivateMutation.isPending}
+                    onClick={() => deactivateMutation.mutate(vendor.vendorId)}
+                  >
+                    Deactivate
+                  </button>
+                </RequireRole>
+              </div>
             </li>
           ))}
           {vendors.length === 0 && !error && (
