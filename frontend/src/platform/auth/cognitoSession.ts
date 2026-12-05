@@ -154,13 +154,45 @@ export function logoutHostedUi(): void {
 
 function usernameFromJwt(token: string): string | null {
   try {
-    const payload = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))) as {
-      username?: string;
-      email?: string;
-      "cognito:username"?: string;
-    };
+    const payload = decodeJwtPayload(token);
+    if (!payload) return null;
     return payload["cognito:username"] ?? payload.username ?? payload.email ?? null;
   } catch {
     return null;
   }
+}
+
+type JwtPayload = {
+  username?: string;
+  email?: string;
+  "cognito:username"?: string;
+  "cognito:groups"?: string[];
+};
+
+function decodeJwtPayload(token: string): JwtPayload | null {
+  try {
+    const part = token.split(".")[1];
+    if (!part) return null;
+    return JSON.parse(atob(part.replace(/-/g, "+").replace(/_/g, "/"))) as JwtPayload;
+  } catch {
+    return null;
+  }
+}
+
+/** Tenant ids from Cognito group names {@code tenant_<id>} on access/id token. */
+export function allowedTenantsFromSession(session: CognitoSession | null): string[] | null {
+  if (!session) return null;
+  const groups = [
+    ...(decodeJwtPayload(session.accessToken)?.["cognito:groups"] ?? []),
+    ...(decodeJwtPayload(session.idToken)?.["cognito:groups"] ?? []),
+  ];
+  const tenants = [
+    ...new Set(
+      groups
+        .filter((group) => group.startsWith("tenant_"))
+        .map((group) => group.slice("tenant_".length))
+        .filter((id) => id.length > 0),
+    ),
+  ];
+  return tenants.length > 0 ? tenants : null;
 }

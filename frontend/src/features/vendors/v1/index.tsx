@@ -1,28 +1,72 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { usePersona } from "../../../platform/auth/PersonaContext";
 import { useTenant } from "../../../platform/auth/TenantContext";
+import { RequireRole } from "../../../platform/rbac/RequireRole";
 import type { DeskSlotProps } from "../../../platform/shell/slotTypes";
+import type { Vendor } from "../../../shared/domain/types";
+import { FormField } from "../../../shared/ui/FormField";
 import { VendorsListSkeleton } from "../../../shared/ui/Skeleton";
-import { listVendors } from "./api";
+import { createVendor, listVendors, updateVendor, type VendorWriteBody } from "./api";
+
+const EMPTY_FORM: VendorWriteBody = {
+  vendorId: "",
+  legalName: "",
+  verifiedRoutingNumber: "",
+  accountNumber: "",
+  verifiedCallbackPhone: "",
+  callbackContactName: "",
+};
 
 export default function VendorsDirectoryV1(props: DeskSlotProps) {
   void props;
   const { persona } = usePersona();
   const { tenant } = useTenant();
+  const queryClient = useQueryClient();
+  const [form, setForm] = useState<VendorWriteBody>(EMPTY_FORM);
+  const [editingId, setEditingId] = useState<string | null>(null);
+
   const vendorsQuery = useQuery({
     queryKey: ["vendors-directory", tenant.id, persona.userId, persona.role],
     queryFn: () => listVendors(persona),
   });
 
+  const saveMutation = useMutation({
+    mutationFn: async () => {
+      if (editingId) {
+        return updateVendor(persona, editingId, form);
+      }
+      return createVendor(persona, form);
+    },
+    onSuccess: async () => {
+      setForm(EMPTY_FORM);
+      setEditingId(null);
+      await queryClient.invalidateQueries({ queryKey: ["vendors-directory", tenant.id] });
+    },
+  });
+
   const vendors = vendorsQuery.data ?? [];
   const error = vendorsQuery.error instanceof Error ? vendorsQuery.error.message : null;
+  const saveError = saveMutation.error instanceof Error ? saveMutation.error.message : null;
+
+  function beginEdit(vendor: Vendor) {
+    setEditingId(vendor.vendorId);
+    setForm({
+      vendorId: vendor.vendorId,
+      legalName: vendor.legalName,
+      verifiedRoutingNumber: vendor.verifiedRoutingNumber,
+      accountNumber: vendor.demoAccountNumber,
+      verifiedCallbackPhone: vendor.verifiedCallbackPhone,
+      callbackContactName: vendor.callbackContactName,
+    });
+  }
 
   return (
     <section className="space-y-4">
       <div>
         <h2 className="text-lg font-semibold">Vendor directory</h2>
         <p className="mt-1 text-sm text-[#4C6578]">
-          Read-only desk view of seeded beneficiaries (API v2, includes Harbor Custody).
+          Tenant-scoped beneficiary masters (API v2). Seed remains for demos; finance roles can create and edit.
         </p>
       </div>
       {error && (
@@ -35,7 +79,7 @@ export default function VendorsDirectoryV1(props: DeskSlotProps) {
       ) : (
         <ul className="divide-y divide-line rounded-sm bg-card ring-1 ring-line">
           {vendors.map((vendor) => (
-            <li key={vendor.vendorId} className="grid gap-1 px-4 py-3 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_auto]">
+            <li key={vendor.vendorId} className="grid gap-1 px-4 py-3 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_auto_auto]">
               <div>
                 <p className="font-semibold">{vendor.legalName}</p>
                 <p className="font-mono text-xs text-[#4C6578]">{vendor.vendorId}</p>
@@ -45,6 +89,15 @@ export default function VendorsDirectoryV1(props: DeskSlotProps) {
                 <p className="font-mono text-xs">{vendor.verifiedCallbackPhone}</p>
               </div>
               <p className="font-mono text-xs text-[#4C6578]">ABA {vendor.verifiedRoutingNumber}</p>
+              <RequireRole allow={["FINANCE_MANAGER", "CONTROLLER"]}>
+                <button
+                  type="button"
+                  className="justify-self-end text-sm font-semibold text-fed underline"
+                  onClick={() => beginEdit(vendor)}
+                >
+                  Edit
+                </button>
+              </RequireRole>
             </li>
           ))}
           {vendors.length === 0 && !error && (
@@ -52,6 +105,75 @@ export default function VendorsDirectoryV1(props: DeskSlotProps) {
           )}
         </ul>
       )}
+
+      <RequireRole
+        allow={["FINANCE_MANAGER", "CONTROLLER"]}
+        fallback={<p className="text-sm text-[#4C6578]">Switch to Carol or Dave to create or edit vendors.</p>}
+      >
+        <form
+          className="space-y-3 rounded-sm bg-card p-4 ring-1 ring-line"
+          onSubmit={(event) => {
+            event.preventDefault();
+            saveMutation.mutate();
+          }}
+        >
+          <h3 className="text-sm font-semibold">{editingId ? `Edit ${editingId}` : "Create vendor"}</h3>
+          {!editingId && (
+            <FormField
+              label="Vendor id"
+              value={form.vendorId ?? ""}
+              onChange={(vendorId) => setForm({ ...form, vendorId })}
+            />
+          )}
+          <FormField label="Legal name" value={form.legalName} onChange={(legalName) => setForm({ ...form, legalName })} />
+          <FormField
+            label="Routing number"
+            value={form.verifiedRoutingNumber}
+            onChange={(verifiedRoutingNumber) => setForm({ ...form, verifiedRoutingNumber })}
+          />
+          <FormField
+            label="Account number"
+            value={form.accountNumber}
+            onChange={(accountNumber) => setForm({ ...form, accountNumber })}
+          />
+          <FormField
+            label="Callback phone"
+            value={form.verifiedCallbackPhone}
+            onChange={(verifiedCallbackPhone) => setForm({ ...form, verifiedCallbackPhone })}
+          />
+          <FormField
+            label="Callback contact"
+            value={form.callbackContactName}
+            onChange={(callbackContactName) => setForm({ ...form, callbackContactName })}
+          />
+          {saveError && (
+            <p className="border border-stamp/40 bg-[#F8E8E4] px-3 py-2 text-sm text-stamp" role="alert">
+              {saveError}
+            </p>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="submit"
+              className="rounded-sm bg-fed px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+              disabled={saveMutation.isPending}
+            >
+              {editingId ? "Save changes" : "Create vendor"}
+            </button>
+            {editingId && (
+              <button
+                type="button"
+                className="rounded-sm border border-line px-4 py-2 text-sm"
+                onClick={() => {
+                  setEditingId(null);
+                  setForm(EMPTY_FORM);
+                }}
+              >
+                Cancel
+              </button>
+            )}
+          </div>
+        </form>
+      </RequireRole>
     </section>
   );
 }

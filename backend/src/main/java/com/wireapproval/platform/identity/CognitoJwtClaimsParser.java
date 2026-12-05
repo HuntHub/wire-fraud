@@ -4,7 +4,9 @@ import com.wireapproval.shared.domain.Role;
 import com.wireapproval.shared.error.UnauthorizedException;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Base64;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Matcher;
@@ -26,6 +28,15 @@ public final class CognitoJwtClaimsParser {
 
     public static Optional<Role> tryRole(String authorizationHeader) {
         return payload(authorizationHeader).flatMap(CognitoJwtClaimsParser::roleFromPayload);
+    }
+
+    /**
+     * Tenant allow-list from Cognito group membership ({@code tenant_<id>}), not custom attributes.
+     */
+    public static List<String> tryAllowedTenants(String authorizationHeader) {
+        return payload(authorizationHeader)
+                .map(CognitoJwtClaimsParser::tenantsFromPayload)
+                .orElse(List.of());
     }
 
     public static boolean looksLikeCognito(String authorizationHeader) {
@@ -75,14 +86,35 @@ public final class CognitoJwtClaimsParser {
         if (customRole != null) {
             return parseRole(customRole);
         }
-        Matcher groups = Pattern.compile("\"cognito:groups\"\\s*:\\s*\\[([^\\]]*)\\]").matcher(json);
-        if (groups.find()) {
-            Matcher roleInGroup = Pattern.compile("\"role_([A-Z0-9_]+)\"").matcher(groups.group(1));
+        String groupsBody = cognitoGroupsBody(json);
+        if (groupsBody != null) {
+            Matcher roleInGroup = Pattern.compile("\"role_([A-Z0-9_]+)\"").matcher(groupsBody);
             if (roleInGroup.find()) {
                 return parseRole(roleInGroup.group(1));
             }
         }
         return Optional.empty();
+    }
+
+    private static List<String> tenantsFromPayload(String json) {
+        String groupsBody = cognitoGroupsBody(json);
+        if (groupsBody == null) {
+            return List.of();
+        }
+        Matcher tenantInGroup = Pattern.compile("\"tenant_([a-z0-9_]+)\"").matcher(groupsBody);
+        List<String> tenants = new ArrayList<>();
+        while (tenantInGroup.find()) {
+            tenants.add(tenantInGroup.group(1));
+        }
+        return List.copyOf(tenants);
+    }
+
+    private static String cognitoGroupsBody(String json) {
+        Matcher groups = Pattern.compile("\"cognito:groups\"\\s*:\\s*\\[([^\\]]*)\\]").matcher(json);
+        if (!groups.find()) {
+            return null;
+        }
+        return groups.group(1);
     }
 
     private static Optional<Role> parseRole(String raw) {

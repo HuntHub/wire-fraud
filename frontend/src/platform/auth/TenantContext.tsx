@@ -1,30 +1,44 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { registerTenantIdSupplier } from "../api/httpClient";
 import { TENANTS, type Tenant } from "../../shared/domain/types";
+import { useCognitoAuth } from "./CognitoAuthContext";
+import { allowedTenantsFromSession } from "./cognitoSession";
 
 type TenantContextValue = {
   tenant: Tenant;
+  allowedTenants: Tenant[];
   setTenantId: (tenantId: string) => void;
 };
 
 const TenantContext = createContext<TenantContextValue | null>(null);
 
 export function TenantProvider({ children }: { children: ReactNode }) {
-  const [tenant, setTenant] = useState<Tenant>(TENANTS[0]);
+  const cognito = useCognitoAuth();
+  const allowedIds = allowedTenantsFromSession(cognito.session);
+  const allowedTenants =
+    allowedIds == null ? TENANTS : TENANTS.filter((candidate) => allowedIds.includes(candidate.id));
+  const fallback = allowedTenants[0] ?? TENANTS[0];
+  const [tenant, setTenant] = useState<Tenant>(fallback);
 
   useEffect(() => {
     registerTenantIdSupplier(() => tenant.id);
   }, [tenant.id]);
 
+  useEffect(() => {
+    if (!allowedTenants.some((candidate) => candidate.id === tenant.id)) {
+      setTenant(fallback);
+    }
+  }, [allowedTenants, fallback, tenant.id]);
+
   function setTenantId(tenantId: string) {
-    const next = TENANTS.find((candidate) => candidate.id === tenantId);
+    const next = allowedTenants.find((candidate) => candidate.id === tenantId);
     if (next) {
       setTenant(next);
     }
   }
 
   return (
-    <TenantContext.Provider value={{ tenant, setTenantId }}>{children}</TenantContext.Provider>
+    <TenantContext.Provider value={{ tenant, allowedTenants, setTenantId }}>{children}</TenantContext.Provider>
   );
 }
 

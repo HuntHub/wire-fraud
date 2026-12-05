@@ -1,7 +1,9 @@
 locals {
   routes = {
-    list = "GET /api/${var.version_tag}/vendors"
-    post = "POST /api/${var.version_tag}/vendors/{proxy+}"
+    list   = "GET /api/${var.version_tag}/vendors"
+    create = "POST /api/${var.version_tag}/vendors"
+    post   = "POST /api/${var.version_tag}/vendors/{proxy+}"
+    put    = "PUT /api/${var.version_tag}/vendors/{proxy+}"
   }
 }
 

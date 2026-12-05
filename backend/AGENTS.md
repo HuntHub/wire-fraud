@@ -9,6 +9,7 @@ Every class under `com.wireapproval` must reside in one of three tiers:
    - Lambda/Boot entry points, `RequestIdentityResolver`, global `ApiExceptionHandler`, `WireApprovalRepository` adapters, `StepFunctionsGateway` / `VendorDirectoryGateway` ports, `StepFunctionsArnResolver`, `VersionedGatewaySelector`, and S3 Object Lock stream archiver.
    - Zero imports from `com.wireapproval.features..`.
    - **Zero-Churn Platform Rule:** Adding `features/<slice>/v<N+1>` or retiring `vN` must NOT modify `platform/`. `WireApprovalApplication` uses `FullyQualifiedAnnotationBeanNameGenerator` so identical class names across `v1..vN` never collide; `PlatformConfig` auto-selects the highest `VendorDirectoryGateway` version; slice configs resolve ARNs via `StepFunctionsArnResolver.resolve(VersionedGatewaySelector.extractVersionTag(...))`.
+   - **Delivery: in-place vs new lane.** Compatible feature work edits the current baseline only. Breaking Step Functions / gate-topology changes clone `transfers` to `v(N+1)`; do not dual-edit two versions of the same slice.
 3. `com.wireapproval.features.<slice>.v<N>..` (`transfers.v2`, `vendors.v2`):
    - Every class under `features` must live inside a versioned package (`features.<slice>.v<N>..`).
    - Zero cross-feature imports and zero cross-version imports (`v2` <-> `v1`), enforced via `SlicesRuleDefinition.slices()`.

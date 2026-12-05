@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { PERSONAS, TENANTS } from "../../shared/domain/types";
+import { PERSONAS } from "../../shared/domain/types";
 import { useCognitoAuth } from "../auth/CognitoAuthContext";
 import { usePersona } from "../auth/PersonaContext";
 import { useTenant } from "../auth/TenantContext";
@@ -36,7 +36,7 @@ function nyClock(now: Date): string {
 
 export function DeskShell() {
   const { persona, setPersona } = usePersona();
-  const { tenant, setTenantId } = useTenant();
+  const { tenant, allowedTenants, setTenantId } = useTenant();
   const cognito = useCognitoAuth();
   const activeFlags = useActiveFlags();
   const selectVersionFlag = useFeatureVersionSelector();
@@ -126,7 +126,7 @@ export function DeskShell() {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <p className="font-mono text-[11px] tracking-wider text-[#8FB4D4]">TENANT</p>
-            {TENANTS.map((candidate) => {
+            {allowedTenants.map((candidate) => {
               const active = candidate.id === tenant.id;
               return (
                 <button

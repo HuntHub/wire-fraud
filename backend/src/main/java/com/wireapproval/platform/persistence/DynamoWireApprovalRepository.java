@@ -25,6 +25,8 @@ import software.amazon.awssdk.services.dynamodb.model.Put;
 import software.amazon.awssdk.services.dynamodb.model.PutItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
 import software.amazon.awssdk.services.dynamodb.model.QueryResponse;
+import software.amazon.awssdk.services.dynamodb.model.ScanRequest;
+import software.amazon.awssdk.services.dynamodb.model.ScanResponse;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItemsRequest;
 import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledException;
@@ -150,7 +152,60 @@ public class DynamoWireApprovalRepository implements WireApprovalRepository {
     }
 
     @Override
+    public List<VendorProfile> listVendors() {
+        String prefix = "TENANT#" + TenantScope.require() + "#VENDOR#";
+        List<VendorProfile> vendors = new ArrayList<>();
+        Map<String, AttributeValue> startKey = null;
+        int pages = 0;
+        do {
+            if (pages == 20) {
+                throw new IllegalStateException("Vendor list exceeded 20 pages.");
+            }
+            ScanRequest.Builder scan = ScanRequest.builder()
+                    .tableName(tableName)
+                    .filterExpression("begins_with(PK, :prefix) AND SK = :sk")
+                    .expressionAttributeValues(Map.of(
+                            ":prefix", s(prefix),
+                            ":sk", s("BANK_PROFILE")));
+            if (startKey != null) {
+                scan.exclusiveStartKey(startKey);
+            }
+            ScanResponse response = dynamo.scan(scan.build());
+            response.items().forEach(item -> vendors.add(toVendor(item)));
+            startKey = response.lastEvaluatedKey().isEmpty() ? null : response.lastEvaluatedKey();
+            pages++;
+        } while (startKey != null);
+        vendors.sort(Comparator.comparing(VendorProfile::vendorId));
+        return List.copyOf(vendors);
+    }
+
+    @Override
     public void putVendor(VendorProfile vendor) {
+        try {
+            dynamo.putItem(PutItemRequest.builder()
+                    .tableName(tableName)
+                    .item(vendorItem(vendor))
+                    .conditionExpression("attribute_not_exists(PK)")
+                    .build());
+        } catch (ConditionalCheckFailedException ex) {
+            throw new ConflictException("Vendor " + vendor.vendorId() + " already exists.");
+        }
+    }
+
+    @Override
+    public void updateVendor(VendorProfile vendor) {
+        try {
+            dynamo.putItem(PutItemRequest.builder()
+                    .tableName(tableName)
+                    .item(vendorItem(vendor))
+                    .conditionExpression("attribute_exists(PK)")
+                    .build());
+        } catch (ConditionalCheckFailedException ex) {
+            throw new NotFoundException("Vendor " + vendor.vendorId() + " was not found.");
+        }
+    }
+
+    private static Map<String, AttributeValue> vendorItem(VendorProfile vendor) {
         Map<String, AttributeValue> item = new HashMap<>();
         item.put("PK", s(TenantIsolation.vendorPartitionKey(vendor.vendorId())));
         item.put("SK", s("BANK_PROFILE"));
@@ -162,15 +217,7 @@ public class DynamoWireApprovalRepository implements WireApprovalRepository {
         item.put("verifiedCallbackPhone", s(vendor.verifiedCallbackPhone()));
         item.put("callbackContactName", s(vendor.callbackContactName()));
         item.put("lastVerifiedAt", s(vendor.lastVerifiedAt()));
-        try {
-            dynamo.putItem(PutItemRequest.builder()
-                    .tableName(tableName)
-                    .item(item)
-                    .conditionExpression("attribute_not_exists(PK)")
-                    .build());
-        } catch (ConditionalCheckFailedException ex) {
-            throw new ConflictException("Vendor " + vendor.vendorId() + " already exists.");
-        }
+        return item;
     }
 
     @Override

@@ -3,10 +3,14 @@ package com.wireapproval.features.vendors.v2;
 import com.wireapproval.platform.identity.TenantScope;
 import com.wireapproval.platform.integrations.VendorDirectoryGateway;
 import com.wireapproval.platform.persistence.WireApprovalRepository;
+import com.wireapproval.shared.crypto.AccountFingerprint;
+import com.wireapproval.shared.crypto.Timestamps;
 import com.wireapproval.shared.domain.VendorProfile;
 import com.wireapproval.shared.error.ConflictException;
+import com.wireapproval.shared.error.NotFoundException;
 import org.springframework.stereotype.Service;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -29,10 +33,25 @@ public class VendorDirectoryService implements VendorDirectoryGateway {
     @Override
     public List<VendorProfile> listVendors() {
         seedVendors();
-        return VendorSeed.forTenant(TenantScope.require()).stream()
-                .map(seed -> repository.findVendor(seed.vendorId()).orElseThrow(() ->
-                        new IllegalStateException("Seeded vendor " + seed.vendorId() + " is missing.")))
-                .toList();
+        return repository.listVendors();
+    }
+
+    public VendorProfile createVendor(VendorWriteRequest request) {
+        TenantScope.require();
+        VendorProfile vendor = toProfile(requireVendorId(request.vendorId()), request);
+        repository.putVendor(vendor);
+        return vendor;
+    }
+
+    public VendorProfile updateVendor(String vendorId, VendorWriteRequest request) {
+        TenantScope.require();
+        String id = requireVendorId(vendorId);
+        if (repository.findVendor(id).isEmpty()) {
+            throw new NotFoundException("Vendor " + id + " was not found.");
+        }
+        VendorProfile vendor = toProfile(id, request);
+        repository.updateVendor(vendor);
+        return vendor;
     }
 
     @Override
@@ -48,5 +67,37 @@ public class VendorDirectoryService implements VendorDirectoryGateway {
                 }
             }
         }
+    }
+
+    private static VendorProfile toProfile(String vendorId, VendorWriteRequest request) {
+        String legalName = requireText(request.legalName(), "legalName");
+        String routing = requireText(request.verifiedRoutingNumber(), "verifiedRoutingNumber");
+        String account = requireText(request.accountNumber(), "accountNumber");
+        String phone = requireText(request.verifiedCallbackPhone(), "verifiedCallbackPhone");
+        String contact = requireText(request.callbackContactName(), "callbackContactName");
+        return new VendorProfile(
+                vendorId,
+                legalName,
+                routing,
+                AccountFingerprint.sha256(account),
+                account,
+                phone,
+                contact,
+                Timestamps.format(Instant.now()));
+    }
+
+    private static String requireVendorId(String vendorId) {
+        String id = requireText(vendorId, "vendorId");
+        if (!id.matches("[a-z0-9][a-z0-9-]{1,62}")) {
+            throw new IllegalArgumentException("vendorId must be a lowercase slug.");
+        }
+        return id;
+    }
+
+    private static String requireText(String value, String field) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException(field + " is required.");
+        }
+        return value.trim();
     }
 }

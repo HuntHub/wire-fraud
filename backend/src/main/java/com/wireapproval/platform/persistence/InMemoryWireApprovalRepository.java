@@ -96,10 +96,29 @@ public class InMemoryWireApprovalRepository implements WireApprovalRepository {
     }
 
     @Override
+    public synchronized List<VendorProfile> listVendors() {
+        String prefix = "TENANT#" + TenantScope.require() + "#VENDOR#";
+        return vendors.entrySet().stream()
+                .filter(entry -> entry.getKey().startsWith(prefix))
+                .map(Map.Entry::getValue)
+                .sorted(Comparator.comparing(VendorProfile::vendorId))
+                .toList();
+    }
+
+    @Override
     public synchronized void putVendor(VendorProfile vendor) {
         String key = TenantIsolation.vendorPartitionKey(vendor.vendorId());
         if (vendors.containsKey(key)) {
             throw new ConflictException("Vendor " + vendor.vendorId() + " already exists.");
+        }
+        vendors.put(key, vendor);
+    }
+
+    @Override
+    public synchronized void updateVendor(VendorProfile vendor) {
+        String key = TenantIsolation.vendorPartitionKey(vendor.vendorId());
+        if (!vendors.containsKey(key)) {
+            throw new NotFoundException("Vendor " + vendor.vendorId() + " was not found.");
         }
         vendors.put(key, vendor);
     }

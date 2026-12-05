@@ -8,6 +8,7 @@
    - Cross-feature (`features/<a>` -> `features/<b>`) and cross-version (`v2` -> `v1`) imports are mechanically blocked by ArchUnit (`ArchitectureBoundariesTest`) and `dependency-cruiser` (`.dependency-cruiser.cjs`).
    - Inter-feature data needs on the backend go through narrow ACL ports in `platform/integrations/` (e.g., `VendorDirectoryGateway`).
    - Major behavioral rewrites clone the current baseline into `v(N+1)` via `.agents/skills/new-feature-version/SKILL.md`; ordinary fixes edit only that baseline. Never dual-sync two versions in one change (`./scripts/audit-architecture` fails closed). Retire old versions with `.agents/skills/gc-old-version/SKILL.md`.
+   - **Delivery: in-place vs new lane.** Compatible changes (additive HTTP/UI, identity/RBAC, vendor master CRUD) edit the current FEATURE_MAP lane in place. Breaking **transfers workflow** changes (ASL / wait / gate topology that could strand RUNNING executions) open a new `transfers/v(N+1)` lane; keep the prior module until drain, then GC.
    - **Zero-Churn Platform Rule:** Adding `v2..vN`, a brand-new feature, or GCing `v1` must NOT edit `platform/` or `shared/`. Frontend slots auto-discover via `import.meta.glob`; backend uses FQCN bean names + `VersionedGatewaySelector` / `StepFunctionsArnResolver`; infra scopes IAM via `STATE_MACHINE_ARN_PREFIX*`.
 
 ## Non-Negotiable Domain & Security Invariants

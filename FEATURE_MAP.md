@@ -7,22 +7,26 @@
 | **Submit Wire** | `v2` | `submit/v2/` (live risk preview) | Uses `transfers.v2` + `vendors.v2` | Uses `transfers/v2` + `vendors/v2` | — |
 | **Transfer Queue** | `v2` | `queue/v2/` (`QueueFeatureV2`) | Uses `transfers.v2` | Uses `transfers/v2` | — |
 | **Wire Dossier** | `v2` | `dossier/v2/` (gate timeline first) | Uses `transfers.v2` | Uses `transfers/v2` | — |
-| **Vendor Directory UI** | `v1` | `vendors/v1/` (folder name only) | `vendors.v2` API (seed/list) | `vendors/v2` routes | — |
+| **Vendor Directory UI** | `v1` | `vendors/v1/` (folder name only) | `vendors.v2` API (seed/list/create/update) | `vendors/v2` routes | — |
 | **Transfers Engine** | `v2` | Consumed via `/api/v2/transfers*` | `transfers/v2/` (`TenantPolicyPacks` / `RiskPolicy`, 24h waits) | `transfers/v2/` | `STATE_MACHINE_ARN_V2` / prefix |
 | **Vendor Directory API** | `v2` | — | `vendors/v2/` (+ Harbor Custody seed) | `vendors/v2/` | `/api/v2/vendors*` |
 
 ## Shared & Platform Foundations
 - **Frontend Shared (`frontend/src/shared/`):** `domain/types.ts`, `domain/eligibility.ts`, `ui/{StatusStamp,FormField,DetailItem,Skeleton}.tsx`.
 - **Frontend Platform (`frontend/src/platform/`):** `api/httpClient.ts`, `auth/{PersonaContext,TenantContext,CognitoAuthContext,cognitoSession}`, `rbac/RequireRole.tsx`, `flags/FlagContext.tsx`, `shell/{DeskShell,FeatureSlot,App}.tsx`.
-- **Multi-tenant desk (phase 1):** Desk callers send `X-Tenant-Id` (`northstar` = Northstar Capital, `harbor` = Harbor Fund). `transfers/v2` list/get/create/decide are tenant-isolated; workers load by transfer id without tenant scope.
+- **Multi-tenant desk (phase 1):** Desk callers send `X-Tenant-Id` (`northstar` = Northstar Capital, `harbor` = Harbor Fund). Cognito JWT tenants come from groups `tenant_northstar` / `tenant_harbor` (selection only); local still requires the header. `transfers/v2` list/get/create/decide are tenant-isolated; workers load by transfer id without tenant scope.
 - **Policy packs (transfers/v2):** `TenantPolicyPacks` — Northstar medium ≥$20k / high >$100k; Harbor medium ≥$10k / high >$50k. Scoring uses `findTenantId`; submit preview mirrors packs.
 - **Tenant vendor master (vendors/v2):** Dynamo/InMemory PK `TENANT#{tenantId}#VENDOR#{vendorId}`; seeds partitioned (northstar: acme/northstar-fund/summit; harbor: harbor-custody). Cross-tenant `vendorId` resolves empty → `NEW_BENEFICIARY` scoring path.
 - **Backend Shared (`com.wireapproval.shared`):** `domain/*` records/enums, `crypto/{AccountFingerprint,HashChainService,Timestamps}`, `error/*`.
 - **Backend Platform (`com.wireapproval.platform`):** `runtime/{WireApprovalApplication,StreamLambdaHandler}`, `identity/{RequestIdentityResolver,TenantScope,BearerIdentityClaimsParser,CognitoJwtClaimsParser}`, `web/{TenantScopeFilter,ApiExceptionHandler,LocalHealthController,LocalAuditArchiveController}`, `persistence/{WireApprovalRepository,DynamoWireApprovalRepository,InMemoryWireApprovalRepository,TenantIsolation}`, `integrations/{StepFunctionsGateway,AwsStepFunctionsGateway,VendorDirectoryGateway,VersionedGatewaySelector,StepFunctionsArnResolver}`, `archiver/AuditStreamArchiverHandler`, `config/PlatformConfig`.
 - **Infra Platform (`infra/*.tf`):** `dynamodb.tf`, `s3.tf`, `frontend_hosting.tf` (S3+CloudFront desk), `cognito.tf` (User Pool + JWT authorizer), `archiver.tf`, `api_gateway.tf` (`STATE_MACHINE_ARN_PREFIX*`), `moved.tf`.
 
+## Delivery: in-place vs new lane
+- **Compatible changes** (additive API/UI, bugfixes, RBAC tightening, tenant allow-list from identity) edit the **current** FEATURE_MAP baseline for that slice in place. Do not dual-sync versions.
+- **Breaking workflow changes** (ASL shape, wait semantics, gate topology that would strand in-flight executions) open a **new transfers lane** (`transfers/v(N+1)` via `new-feature-version`) and keep the old module until RUNNING count is zero, then GC.
+
 ## Backend HTTP Endpoints
-- `POST /api/v2/vendors/seed` & `GET /api/v2/vendors` → `vendors.v2`
+- `POST /api/v2/vendors/seed`, `GET /api/v2/vendors`, `POST /api/v2/vendors`, `PUT /api/v2/vendors/{vendorId}` → `vendors.v2`
 - `POST /api/v2/transfers` → `transfers.v2` (policy-as-data; ASL wait 86400s)
 - `GET /api/v2/transfers`, `GET …/{id}`, `POST …/gates/{gateType}/{slot}/decision`
 - `GET /health` → local readiness

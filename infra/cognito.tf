@@ -87,6 +87,30 @@ resource "aws_cognito_user" "desk_operator" {
   }
 }
 
+resource "aws_cognito_user_group" "tenant_northstar" {
+  name         = "tenant_northstar"
+  user_pool_id = aws_cognito_user_pool.desk.id
+  description  = "Desk tenant allow-list: northstar"
+}
+
+resource "aws_cognito_user_group" "tenant_harbor" {
+  name         = "tenant_harbor"
+  user_pool_id = aws_cognito_user_pool.desk.id
+  description  = "Desk tenant allow-list: harbor"
+}
+
+resource "aws_cognito_user_in_group" "desk_operator_northstar" {
+  user_pool_id = aws_cognito_user_pool.desk.id
+  group_name   = aws_cognito_user_group.tenant_northstar.name
+  username     = aws_cognito_user.desk_operator.username
+}
+
+resource "aws_cognito_user_in_group" "desk_operator_harbor" {
+  user_pool_id = aws_cognito_user_pool.desk.id
+  group_name   = aws_cognito_user_group.tenant_harbor.name
+  username     = aws_cognito_user.desk_operator.username
+}
+
 resource "aws_apigatewayv2_authorizer" "cognito" {
   api_id           = aws_apigatewayv2_api.http.id
   authorizer_type  = "JWT"

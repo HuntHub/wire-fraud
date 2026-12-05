@@ -27,7 +27,11 @@ public interface WireApprovalRepository {
 
     Optional<VendorProfile> findVendor(String vendorId);
 
+    List<VendorProfile> listVendors();
+
     void putVendor(VendorProfile vendor);
+
+    void updateVendor(VendorProfile vendor);
 
     void updateExecutionArn(Transfer transfer, String executionArn, String updatedAt);
 
