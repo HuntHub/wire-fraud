@@ -218,13 +218,24 @@ async function cognitoLoginAs(user) {
 }
 
 async function selectTenant() {
-  await page.getByRole("button", { name: tenantButtonName }).click();
-  await page.getByText("SIGNED IN", { exact: true }).waitFor({ timeout: 15000 });
+  const button = page.getByRole("button", { name: tenantButtonName });
+  await button.waitFor({ timeout: 15000 });
+  await button.click();
+  await page.waitForFunction(
+    (name) => {
+      const match = [...document.querySelectorAll("button")].find((el) => name.test(el.textContent ?? ""));
+      return Boolean(match && match.className.includes("border-[#F4C56D]"));
+    },
+    tenantButtonName,
+    { timeout: 15000 },
+  );
 }
 
 async function submitWire(wireAmount) {
   await page.getByRole("button", { name: "Submit", exact: true }).click();
-  await page.locator("#vendor option", { hasText: "Acme Capital LP" }).waitFor({ state: "attached", timeout: 30000 });
+  const vendorName = tenantId === "harbor" ? "Harbor Custody LLC" : "Acme Capital LP";
+  await page.locator("#vendor option", { hasText: vendorName }).waitFor({ state: "attached", timeout: 30000 });
+  await page.locator("#vendor").selectOption({ label: vendorName });
   await page.fill("#amount", wireAmount);
   await page.getByRole("button", { name: "Submit wire" }).click();
   await page.getByText("Wire accepted").waitFor({ timeout: 60000 });
@@ -261,6 +272,8 @@ async function waitForGateButton() {
 async function signVisibleGate(notes) {
   const gateButton = await waitForGateButton();
   await gateButton.click();
+  const dialog = page.getByRole("dialog");
+  await dialog.waitFor({ timeout: 15000 });
   const notesBox = page.locator("#decision-notes");
   if (await notesBox.count()) {
     await notesBox.fill(notes);
@@ -268,6 +281,7 @@ async function signVisibleGate(notes) {
     await page.getByRole("textbox", { name: /Notes/i }).fill(notes);
   }
   await page.getByRole("button", { name: /^Approve$|Approve gate|Mark callback verified/i }).click();
+  await dialog.waitFor({ state: "hidden", timeout: 60000 });
 }
 
 function extractTransferId() {
