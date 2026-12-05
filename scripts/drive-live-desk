@@ -195,10 +195,14 @@ async function cognitoLoginAs(user) {
   const signIn = page.getByRole("button", { name: /Sign in with Cognito/i });
   await signIn.waitFor({ timeout: 30000 });
   await signIn.click();
-  await page.locator("#signInFormUsername").first().waitFor({ timeout: 30000 });
-  await page.locator("#signInFormUsername").first().fill(user);
-  await page.locator("#signInFormPassword").first().fill(password);
-  await page.locator('input[name="signInSubmitButton"]').first().click();
+  // Cognito Hosted UI sometimes mounts a hidden duplicate of the same ids.
+  const usernameField = page.locator("#signInFormUsername").locator("visible=true");
+  const passwordField = page.locator("#signInFormPassword").locator("visible=true");
+  const submitButton = page.locator('input[name="signInSubmitButton"]').locator("visible=true");
+  await usernameField.waitFor({ timeout: 30000 });
+  await usernameField.fill(user);
+  await passwordField.fill(password);
+  await submitButton.click();
   // First-login password challenge (should be rare after terraform permanent password).
   const newPassword = page.getByRole("textbox", { name: /New Password/i });
   if (await newPassword.count()) {
