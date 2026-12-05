@@ -144,13 +144,15 @@ public class DynamoWireApprovalRepository implements WireApprovalRepository {
 
     @Override
     public Optional<VendorProfile> findVendor(String vendorId) {
-        return getItem("VENDOR#" + vendorId, "BANK_PROFILE").map(this::toVendor);
+        return TenantIsolation.vendorPartitionKeyIfScoped(vendorId)
+                .flatMap(pk -> getItem(pk, "BANK_PROFILE"))
+                .map(this::toVendor);
     }
 
     @Override
     public void putVendor(VendorProfile vendor) {
         Map<String, AttributeValue> item = new HashMap<>();
-        item.put("PK", s("VENDOR#" + vendor.vendorId()));
+        item.put("PK", s(TenantIsolation.vendorPartitionKey(vendor.vendorId())));
         item.put("SK", s("BANK_PROFILE"));
         item.put("vendorId", s(vendor.vendorId()));
         item.put("legalName", s(vendor.legalName()));

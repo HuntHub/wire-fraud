@@ -1,5 +1,6 @@
 package com.wireapproval.features.vendors.v2;
 
+import com.wireapproval.platform.identity.TenantScope;
 import com.wireapproval.platform.integrations.VendorDirectoryGateway;
 import com.wireapproval.platform.persistence.WireApprovalRepository;
 import com.wireapproval.shared.domain.VendorProfile;
@@ -28,7 +29,7 @@ public class VendorDirectoryService implements VendorDirectoryGateway {
     @Override
     public List<VendorProfile> listVendors() {
         seedVendors();
-        return VendorSeed.all().stream()
+        return VendorSeed.forTenant(TenantScope.require()).stream()
                 .map(seed -> repository.findVendor(seed.vendorId()).orElseThrow(() ->
                         new IllegalStateException("Seeded vendor " + seed.vendorId() + " is missing.")))
                 .toList();
@@ -36,7 +37,7 @@ public class VendorDirectoryService implements VendorDirectoryGateway {
 
     @Override
     public void seedVendors() {
-        for (VendorProfile vendor : VendorSeed.all()) {
+        for (VendorProfile vendor : VendorSeed.forTenant(TenantScope.require())) {
             if (repository.findVendor(vendor.vendorId()).isEmpty()) {
                 try {
                     repository.putVendor(vendor);

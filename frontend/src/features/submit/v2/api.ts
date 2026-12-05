@@ -2,7 +2,7 @@ import { apiRequest } from "../../../platform/api/httpClient";
 import type { Persona, Transfer, Vendor, WireDraft } from "../../../shared/domain/types";
 
 export function seedVendors(persona: Persona): Promise<Vendor[]> {
-  return apiRequest(persona, "/api/v1/vendors/seed", { method: "POST" });
+  return apiRequest(persona, "/api/v2/vendors/seed", { method: "POST" });
 }
 
 export function createTransfer(

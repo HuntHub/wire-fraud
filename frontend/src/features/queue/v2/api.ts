@@ -2,7 +2,7 @@ import { apiRequest } from "../../../platform/api/httpClient";
 import type { Persona, Transfer } from "../../../shared/domain/types";
 
 export function listTransfers(persona: Persona): Promise<Transfer[]> {
-  return apiRequest(persona, "/api/v1/transfers");
+  return apiRequest(persona, "/api/v2/transfers");
 }
 
 export function decideGateInline(
@@ -13,7 +13,7 @@ export function decideGateInline(
   decision: "APPROVE" | "REJECT",
   notes: string,
 ): Promise<Transfer> {
-  return apiRequest(persona, `/api/v1/transfers/${transferId}/gates/${gateType}/${slot}/decision`, {
+  return apiRequest(persona, `/api/v2/transfers/${transferId}/gates/${gateType}/${slot}/decision`, {
     method: "POST",
     body: JSON.stringify({ decision, notes }),
   });

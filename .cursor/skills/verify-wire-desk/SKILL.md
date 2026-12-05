@@ -104,7 +104,7 @@ Stable UI handles (from the desk):
 | Command | Purpose |
 | --- | --- |
 | `./scripts/verify-ui` | Launch **local** stack + Playwright operator journey (no AWS) |
-| `./scripts/probe-policy-packs` | Local Harbor vs Northstar pack divergence (API `/api/v2` + `?flags=submit_v2` UI) |
+| `./scripts/probe-policy-packs` | Local Harbor vs Northstar pack divergence (API `/api/v2` + default submit v2 UI) |
 | `./scripts/drive-live-desk` | Playwright against **live** desk (gated; writes real Dynamo/SFN) |
 | `./scripts/verify` | Frontend lint/types/depcruise + backend tests + Terraform validate |
 | `./scripts/verify-feature <slice>/v<N>` | Slice-scoped static/isolation gate |

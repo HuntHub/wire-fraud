@@ -3,6 +3,8 @@ package com.wireapproval.platform.persistence;
 import com.wireapproval.platform.identity.TenantScope;
 import com.wireapproval.shared.error.NotFoundException;
 
+import java.util.Optional;
+
 final class TenantIsolation {
     private TenantIsolation() {
     }
@@ -15,6 +17,14 @@ final class TenantIsolation {
 
     static String transfersGsiPartitionKey(String tenantId) {
         return "TENANT#" + tenantId + "#TRANSFERS";
+    }
+
+    static String vendorPartitionKey(String vendorId) {
+        return "TENANT#" + TenantScope.require() + "#VENDOR#" + vendorId;
+    }
+
+    static Optional<String> vendorPartitionKeyIfScoped(String vendorId) {
+        return TenantScope.current().map(tenant -> "TENANT#" + tenant + "#VENDOR#" + vendorId);
     }
 
     static void assertTenantReadable(String transferId, String storedTenantId) {

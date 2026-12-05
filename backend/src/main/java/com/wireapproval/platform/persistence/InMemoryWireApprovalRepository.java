@@ -91,15 +91,17 @@ public class InMemoryWireApprovalRepository implements WireApprovalRepository {
 
     @Override
     public synchronized Optional<VendorProfile> findVendor(String vendorId) {
-        return Optional.ofNullable(vendors.get(vendorId));
+        return TenantIsolation.vendorPartitionKeyIfScoped(vendorId)
+                .map(vendors::get);
     }
 
     @Override
     public synchronized void putVendor(VendorProfile vendor) {
-        if (vendors.containsKey(vendor.vendorId())) {
+        String key = TenantIsolation.vendorPartitionKey(vendor.vendorId());
+        if (vendors.containsKey(key)) {
             throw new ConflictException("Vendor " + vendor.vendorId() + " already exists.");
         }
-        vendors.put(vendor.vendorId(), vendor);
+        vendors.put(key, vendor);
     }
 
     @Override

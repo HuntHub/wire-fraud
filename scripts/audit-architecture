@@ -17,7 +17,8 @@ fi
 
 DIFF_FILE="$(mktemp)"
 NAMES_FILE="$(mktemp)"
-trap 'rm -f "$DIFF_FILE" "$NAMES_FILE"' EXIT
+STATUS_FILE="$(mktemp)"
+trap 'rm -f "$DIFF_FILE" "$NAMES_FILE" "$STATUS_FILE"' EXIT
 
 if git rev-parse --verify "$BASE_REF" >/dev/null 2>&1; then
   git diff "$BASE_REF"...HEAD > "$DIFF_FILE"
@@ -26,12 +27,23 @@ if git rev-parse --verify "$BASE_REF" >/dev/null 2>&1; then
     git diff --name-only HEAD 2>/dev/null || true
     git diff --name-only --cached 2>/dev/null || true
   } | sort -u > "$NAMES_FILE"
+  {
+    git diff --name-status "$BASE_REF"...HEAD 2>/dev/null || true
+    git diff --name-status HEAD 2>/dev/null || true
+    git diff --name-status --cached 2>/dev/null || true
+    git ls-files --others --exclude-standard | sed 's/^/A\t/'
+  } > "$STATUS_FILE"
 else
   git diff HEAD > "$DIFF_FILE"
   {
     git diff --name-only HEAD 2>/dev/null || true
     git diff --name-only --cached 2>/dev/null || true
   } | sort -u > "$NAMES_FILE"
+  {
+    git diff --name-status HEAD 2>/dev/null || true
+    git diff --name-status --cached 2>/dev/null || true
+    git ls-files --others --exclude-standard | sed 's/^/A\t/'
+  } > "$STATUS_FILE"
 fi
 
 FAIL=0
@@ -41,15 +53,31 @@ report() {
 }
 
 # One version per slice per stack. Ordinary fixes touch FEATURE_MAP default only.
-# Clone = add files under a single new v(N+1). GC = delete files under a single old vN.
-# Never modify two versions of the same slice in one change (no dual-sync).
+# Clone = add files under a single new v(N+1). GC = delete files under a single old vN
+# (surviving baseline may be edited in the same wave). Never dual-sync two live versions.
 if command -v python3 >/dev/null 2>&1; then
-  if ! NAMES_FILE="$NAMES_FILE" python3 - <<'PY'
+  if ! NAMES_FILE="$NAMES_FILE" STATUS_FILE="$STATUS_FILE" python3 - <<'PY'
 import os, re, sys
 from collections import defaultdict
 
 with open(os.environ["NAMES_FILE"], encoding="utf-8") as fh:
     files = [line.strip() for line in fh if line.strip()]
+
+status_by_path = {}
+with open(os.environ["STATUS_FILE"], encoding="utf-8") as fh:
+    for line in fh:
+        line = line.rstrip("\n")
+        if not line:
+            continue
+        parts = line.split("\t", 1)
+        if len(parts) != 2:
+            continue
+        code, path = parts
+        # Prefer D when any status line marks deletion (working tree GC).
+        if code.startswith("D") or status_by_path.get(path) == "D":
+            status_by_path[path] = "D"
+        elif path not in status_by_path:
+            status_by_path[path] = code[0]
 
 patterns = [
     ("frontend", re.compile(r"^frontend/src/features/([^/]+)/(v[0-9]+)/")),
@@ -58,15 +86,36 @@ patterns = [
 ]
 
 groups = defaultdict(set)
+paths_by_group = defaultdict(list)
 for path in files:
     for stack, pattern in patterns:
         match = pattern.match(path)
         if match:
-            groups[(stack, match.group(1))].add(match.group(2))
+            key = (stack, match.group(1))
+            groups[key].add(match.group(2))
+            paths_by_group[key].append((match.group(2), path))
+
+def version_number(version: str) -> int:
+    return int(version[1:])
+
+def is_gc_wave(versions: set[str], version_paths: list[tuple[str, str]]) -> bool:
+    """Allow deleting lower versions while editing the surviving highest version."""
+    if len(versions) < 2:
+        return True
+    highest = max(versions, key=version_number)
+    for version, path in version_paths:
+        status = status_by_path.get(path, "M")
+        if version == highest:
+            if status.startswith("D"):
+                return False
+        else:
+            if not status.startswith("D"):
+                return False
+    return True
 
 failed = False
 for (stack, slice_name), versions in sorted(groups.items()):
-    if len(versions) > 1:
+    if len(versions) > 1 and not is_gc_wave(versions, paths_by_group[(stack, slice_name)]):
         listed = ", ".join(sorted(versions))
         print(
             f"AUDIT FAIL: {stack} slice '{slice_name}' touches multiple versions ({listed}). "

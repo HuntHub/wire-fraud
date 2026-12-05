@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Local-only: prove Harbor vs Northstar packs on submit_v2 UI + /api/v2 scoring.
+# Local-only: prove Harbor vs Northstar packs on default submit UI + /api/v2 scoring.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
@@ -67,11 +67,21 @@ fi
 
 seed() {
   local tenant="$1"
-  curl -sf -X POST "http://127.0.0.1:$API_PORT/api/v1/vendors/seed" \
+  curl -sf -X POST "http://127.0.0.1:$API_PORT/api/v2/vendors/seed" \
     -H "content-type: application/json" \
     -H "x-user-id: alice" \
     -H "x-user-role: SUBMITTER" \
     -H "x-tenant-id: $tenant" >/dev/null
+}
+
+vendor_payload() {
+  local tenant="$1"
+  local amount="$2"
+  if [[ "$tenant" == "harbor" ]]; then
+    printf '{"vendorId":"harbor-custody","vendorName":"Harbor Custody LLC","amount":%s,"currency":"USD","routingNumber":"021000021","accountNumber":"4005006004"}' "$amount"
+  else
+    printf '{"vendorId":"acme-capital","vendorName":"Acme Capital LP","amount":%s,"currency":"USD","routingNumber":"021000021","accountNumber":"1002003001"}' "$amount"
+  fi
 }
 
 submit_and_wait_score() {
@@ -87,7 +97,7 @@ submit_and_wait_score() {
     -H "x-user-role: SUBMITTER" \
     -H "x-tenant-id: $tenant" \
     -H "idempotency-key: $key" \
-    -d "{\"vendorId\":\"acme-capital\",\"vendorName\":\"Acme Capital LP\",\"amount\":$amount,\"currency\":\"USD\",\"routingNumber\":\"021000021\",\"accountNumber\":\"1002003001\"}")"
+    -d "$(vendor_payload "$tenant" "$amount")")"
   local id
   id="$(python3 -c 'import sys,json; print(json.load(sys.stdin)["transferId"])' <<<"$body")"
   local status="" flags="" tier=""
@@ -126,7 +136,7 @@ PY
 
 (
   cd frontend
-  ARTIFACT_DIR="$ARTIFACT_DIR" WEB_URL="http://127.0.0.1:$WEB_PORT/?flags=submit_v2" node --input-type=module <<'EOF'
+  ARTIFACT_DIR="$ARTIFACT_DIR" WEB_URL="http://127.0.0.1:$WEB_PORT/" node --input-type=module <<'EOF'
 import { chromium } from "playwright";
 import path from "node:path";
 import fs from "node:fs";

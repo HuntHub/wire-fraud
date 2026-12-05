@@ -3,6 +3,7 @@ package com.wireapproval.features.transfers.v2;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.wireapproval.platform.identity.TenantScope;
 import com.wireapproval.platform.integrations.StepFunctionsGateway;
 import com.wireapproval.platform.integrations.VendorDirectoryGateway;
 import com.wireapproval.platform.persistence.WireApprovalRepository;
@@ -189,8 +190,16 @@ public class TransferWorkflowService {
         if (transfer.status() != TransferStatus.INITIATED) {
             throw new IllegalStateException("Expected INITIATED before scoring but found " + transfer.status() + ".");
         }
-        VendorProfile vendor = vendorDirectory.findVendor(transfer.vendorId()).orElse(null);
         String tenantId = repository.findTenantId(transferId).orElse(null);
+        VendorProfile vendor = null;
+        if (tenantId != null && !tenantId.isBlank()) {
+            TenantScope.set(tenantId);
+            try {
+                vendor = vendorDirectory.findVendor(transfer.vendorId()).orElse(null);
+            } finally {
+                TenantScope.clear();
+            }
+        }
         RiskAssessment assessment = riskScoring.score(
                 transfer.amount(),
                 transfer.routingNumber(),
