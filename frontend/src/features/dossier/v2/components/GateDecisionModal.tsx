@@ -47,7 +47,7 @@ export function GateDecisionModal({
           Notes
           <textarea
             id="decision-notes"
-            className="mt-1 w-full rounded-sm border border-line px-3 py-2 font-normal"
+            className="mt-1 w-full rounded-sm border border-line px-3 py-2 text-base font-normal"
             rows={3}
             value={notes}
             onChange={(event) => onNotesChange(event.target.value)}

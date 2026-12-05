@@ -39,6 +39,13 @@ textarea {
   font: inherit;
 }
 
+/* iOS Safari zooms focused controls under 16px and often leaves the page zoomed. */
+input,
+select,
+textarea {
+  font-size: 16px;
+}
+
 :focus-visible {
   outline: 2px solid #1c4e7d;
   outline-offset: 2px;

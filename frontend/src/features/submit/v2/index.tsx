@@ -111,7 +111,7 @@ export default function SubmitWireFeatureV2({ onStageTransfer, onOpenDossier }: 
         </label>
         <select
           id="vendor"
-          className="mt-1 w-full min-w-0 max-w-full rounded-sm border border-line bg-white px-3 py-2"
+          className="mt-1 w-full min-w-0 max-w-full rounded-sm border border-line bg-white px-3 py-2 text-base"
           value={vendors.some((vendor) => vendor.vendorId === activeSelection) ? activeSelection : NEW_VENDOR}
           onChange={(event) => {
             const value = event.target.value;

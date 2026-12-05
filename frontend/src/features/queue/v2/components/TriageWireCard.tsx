@@ -139,7 +139,7 @@ export function TriageWireCard({
                   ? "Confirmed amount & account with treasury contact on file"
                   : "Verified invoice & PO match"
               }
-              className="mt-1 block w-full rounded-sm border border-line bg-white px-2.5 py-1.5 text-sm font-normal text-ink"
+              className="mt-1 block w-full rounded-sm border border-line bg-white px-2.5 py-1.5 text-base font-normal text-ink"
             />
           </label>
           <div className="mt-2.5 flex flex-wrap gap-2">

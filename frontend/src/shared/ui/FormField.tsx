@@ -9,11 +9,11 @@ export function FormField({ label, value, onChange, inputMode }: FormFieldProps)
   const id = label.toLowerCase().replace(/\s+/g, "-");
   return (
     <label className="block text-sm font-semibold" htmlFor={id}>
-      {label}
+      <span className="block">{label}</span>
       <input
         id={id}
         inputMode={inputMode}
-        className="mt-1 w-full min-w-0 max-w-full rounded-sm border border-line bg-white px-3 py-2 font-mono text-sm font-normal"
+        className="mt-1 w-full min-w-0 max-w-full rounded-sm border border-line bg-white px-3 py-2 font-mono text-base font-normal"
         value={value}
         onChange={(event) => onChange(event.target.value)}
       />
