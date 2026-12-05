@@ -42,8 +42,8 @@ export function TriageToolbar({
                 role="tab"
                 aria-selected={active}
                 onClick={() => onLaneChange(item.id)}
-                className={`rounded-sm px-2.5 py-1.5 text-xs font-semibold ${
-                  active ? "bg-deep text-white" : "bg-paper text-ink ring-1 ring-line"
+                className={`rounded-sm px-2.5 py-1.5 text-xs font-semibold ring-1 ${
+                  active ? "bg-deep text-white ring-deep" : "bg-paper text-ink ring-line"
                 }`}
               >
                 {item.label}

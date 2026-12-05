@@ -185,10 +185,10 @@ export function DeskShell() {
               type="button"
               disabled={id === "dossier" && !selectedTransferId}
               onClick={() => setView(id)}
-              className={`rounded-sm px-3 py-2 text-sm font-semibold ${
+              className={`rounded-sm px-3 py-2 text-sm font-semibold ring-1 ${
                 view === id
-                  ? "bg-fed text-white"
-                  : "bg-card text-ink ring-1 ring-line disabled:text-[#8AA0B2]"
+                  ? "bg-fed text-white ring-fed"
+                  : "bg-card text-ink ring-line disabled:text-[#8AA0B2]"
               }`}
             >
               {label}

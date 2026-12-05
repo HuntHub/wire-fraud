@@ -118,8 +118,16 @@ export default function VendorsDirectoryV2(props: DeskSlotProps) {
               </div>
               <div className="flex min-w-0 flex-col gap-1.5 sm:items-end">
                 <p className="font-mono text-xs text-[#4C6578]">ABA {vendor.verifiedRoutingNumber}</p>
-                <div className="flex flex-wrap gap-x-3 gap-y-1">
-                  <RequireRole allow={["FINANCE_MANAGER", "CONTROLLER"]}>
+                <div className="flex min-h-[1.25rem] flex-wrap gap-x-3 gap-y-1">
+                  <RequireRole
+                    allow={["FINANCE_MANAGER", "CONTROLLER"]}
+                    fallback={
+                      <>
+                        <span className="invisible text-sm font-semibold">Edit</span>
+                        <span className="invisible text-sm font-semibold">Deactivate</span>
+                      </>
+                    }
+                  >
                     <button
                       type="button"
                       className="text-sm font-semibold text-fed underline"
@@ -127,8 +135,6 @@ export default function VendorsDirectoryV2(props: DeskSlotProps) {
                     >
                       Edit
                     </button>
-                  </RequireRole>
-                  <RequireRole allow={["FINANCE_MANAGER", "CONTROLLER"]}>
                     <button
                       type="button"
                       className="text-sm font-semibold text-stamp underline disabled:opacity-60"
@@ -160,13 +166,12 @@ export default function VendorsDirectoryV2(props: DeskSlotProps) {
           }}
         >
           <h3 className="text-sm font-semibold">{editingId ? `Edit ${editingId}` : "Create vendor"}</h3>
-          {!editingId && (
-            <FormField
-              label="Vendor id"
-              value={form.vendorId ?? ""}
-              onChange={(vendorId) => setForm({ ...form, vendorId })}
-            />
-          )}
+          <FormField
+            label="Vendor id"
+            value={form.vendorId ?? ""}
+            readOnly={Boolean(editingId)}
+            onChange={(vendorId) => setForm({ ...form, vendorId })}
+          />
           <FormField label="Legal name" value={form.legalName} onChange={(legalName) => setForm({ ...form, legalName })} />
           <FormField
             label="Routing number"
@@ -201,18 +206,19 @@ export default function VendorsDirectoryV2(props: DeskSlotProps) {
             >
               {editingId ? "Save changes" : "Create vendor"}
             </button>
-            {editingId && (
-              <button
-                type="button"
-                className="rounded-sm border border-line px-4 py-2 text-sm"
-                onClick={() => {
-                  setEditingId(null);
-                  setForm(EMPTY_FORM);
-                }}
-              >
-                Cancel
-              </button>
-            )}
+            <button
+              type="button"
+              className={`rounded-sm border border-line px-4 py-2 text-sm ${editingId ? "" : "invisible"}`}
+              disabled={!editingId}
+              tabIndex={editingId ? 0 : -1}
+              aria-hidden={!editingId}
+              onClick={() => {
+                setEditingId(null);
+                setForm(EMPTY_FORM);
+              }}
+            >
+              Cancel
+            </button>
           </div>
         </form>
       </RequireRole>
