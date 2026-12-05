@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { registerTenantIdSupplier } from "../api/httpClient";
 import { TENANTS, type Tenant } from "../../shared/domain/types";
 import { useCognitoAuth } from "./CognitoAuthContext";
@@ -20,7 +20,8 @@ export function TenantProvider({ children }: { children: ReactNode }) {
   const fallback = allowedTenants[0] ?? TENANTS[0];
   const [tenant, setTenant] = useState<Tenant>(fallback);
 
-  useEffect(() => {
+  // Layout effect so X-Tenant-Id is current before child useQuery fetch effects run.
+  useLayoutEffect(() => {
     registerTenantIdSupplier(() => tenant.id);
   }, [tenant.id]);
 
