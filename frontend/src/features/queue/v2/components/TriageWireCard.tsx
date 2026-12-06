@@ -49,8 +49,8 @@ export function TriageWireCard({
               {money(transfer.amount, transfer.currency)}
             </span>
           </div>
-          <p className="mt-0.5 break-all font-mono text-[11px] text-[#4C6578]">
-            {transfer.transferId} · sender {transfer.submittedBy} · acct {transfer.accountNumberMasked}
+          <p className="mt-0.5 text-[11px] text-[#4C6578]">
+            From {transfer.submittedBy} · account {transfer.accountNumberMasked}
           </p>
         </div>
         <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -77,8 +77,8 @@ export function TriageWireCard({
         >
           Risk {transfer.riskScore}
         </span>
-        <span className="rounded-sm bg-paper px-2 py-0.5 font-mono text-xs text-[#314556]">
-          {transfer.approvalTier ?? "UNSCORED"}
+        <span className="rounded-sm bg-paper px-2 py-0.5 text-xs text-[#314556]">
+          {transfer.approvalTier ? roleLabel(transfer.approvalTier) : "Unscored"}
         </span>
         {transfer.requiresCallback && transfer.verifiedCallbackPhone ? (
           <span className="rounded-sm bg-[#FBF3E0] px-2 py-0.5 font-mono text-xs text-[#8E5B10]">
@@ -90,15 +90,15 @@ export function TriageWireCard({
           </span>
         )}
         {transfer.riskFlags.map((flag) => (
-          <span key={flag} className="rounded-sm bg-[#E7F0F6] px-2 py-0.5 font-mono text-xs text-[#314556]">
-            {flag}
+          <span key={flag} className="rounded-sm bg-[#E7F0F6] px-2 py-0.5 text-xs text-[#314556]">
+            {roleLabel(flag)}
           </span>
         ))}
       </div>
 
       <div className="mt-3 space-y-2">
         {transfer.gates.length === 0 && (
-          <p className="min-h-[2.75rem] text-xs leading-5 text-[#4C6578]">Workflow scoring in progress…</p>
+          <p className="min-h-[2.75rem] text-xs leading-5 text-[#4C6578]">Scoring in progress…</p>
         )}
         {transfer.gates.map((gate) => {
           const key = `${gate.gateType}:${gate.slot}`;
@@ -108,8 +108,8 @@ export function TriageWireCard({
           return (
             <div key={key} className="min-w-0 rounded-sm border border-line bg-paper px-2.5 py-2">
               <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-                <p className="font-mono text-[11px] text-[#4C6578]">
-                  {gate.gateType} {gate.slot} · {roleLabel(gate.requiredRole)} · {gate.status}
+                <p className="text-[11px] text-[#4C6578]">
+                  {roleLabel(gate.gateType)} · {roleLabel(gate.requiredRole)} · {roleLabel(gate.status)}
                 </p>
                 {actionable ? (
                   <button

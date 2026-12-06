@@ -1,5 +1,7 @@
 # Feature & Architecture Map
 
+Deferred production hardening (invites, IdP, tenancy, audit retention, etc.): [`.cursor/GOLD_STANDARD_UPGRADES.md`](.cursor/GOLD_STANDARD_UPGRADES.md).
+
 ## Versioned Feature Slice Matrix
 
 | Slice | Active Version | Frontend (`frontend/src/features/`) | Backend (`com.wireapproval.features.`) | Infrastructure (`infra/modules/`) | Flag (`?flags=`) |
@@ -10,12 +12,14 @@
 | **Vendor Directory UI** | `v2` | `vendors/v2/` | `vendors.v2` API (seed/list/create/update/deactivate) | `vendors/v2` routes | — |
 | **Transfers Engine** | `v2` | Consumed via `/api/v2/transfers*` | `transfers/v2/` (`TenantPolicyPacks` / `RiskPolicy`, 24h waits) | `transfers/v2/` | `STATE_MACHINE_ARN_V2` / prefix |
 | **Vendor Directory API** | `v2` | — | `vendors/v2/` (+ Harbor Custody seed; soft-deactivate) | `vendors/v2/` | `/api/v2/vendors*` |
+| **Invites** | `v1` | `?invite=` redeem in platform auth (`App` / `cognitoSession`) | `invites/v1/` (`POST /api/v2/invites/redeem`) | `api_gateway` route + HMAC secret + Cognito group IAM | — |
 
 ## Shared & Platform Foundations
 - **Frontend Shared (`frontend/src/shared/`):** `domain/types.ts`, `domain/eligibility.ts`, `ui/{StatusStamp,FormField,DetailItem,Skeleton}.tsx`.
 - **Frontend Platform (`frontend/src/platform/`):** `api/httpClient.ts`, `auth/{PersonaContext,TenantContext,CognitoAuthContext,cognitoSession}`, `rbac/RequireRole.tsx`, `flags/FlagContext.tsx`, `shell/{DeskShell,FeatureSlot,App}.tsx`.
 - **Multi-tenant desk:** Desk callers send `X-Tenant-Id` (`northstar` / `harbor`). Cognito JWT tenants from `tenant_<id>` groups (selection only); actor id + role from the token (`role_<ROLE>` groups) — persona headers are ignored under Cognito. Local keeps the persona switcher + required `X-Tenant-Id`.
-- **Google SSO (optional):** Cognito IdP `Google` when TF Google OAuth vars are set; Pre Token Generation V2 assigns `tenant_*` + `role_*` for federated users (default CONTROLLER + both demo tenants). Desk shows Continue with Google when `VITE_GOOGLE_SSO=true`.
+- **Signed invites:** Ops mints `./scripts/mint-desk-invite --tenant harbor --role CONTROLLER --email …`; link encodes tenant+role+email (HMAC). Redeem requires matching Cognito/Google email, then `AdminAddUserToGroup` (`tenant_*` + `role_*`) → token refresh.
+- **Google SSO (optional):** Cognito IdP `Google` when TF Google OAuth vars are set. Pre Token Generation is a no-op; role/tenant come from invite redeem, not blanket IdP mapping. Desk shows Continue with Google when `VITE_GOOGLE_SSO=true`.
 - **Policy packs (transfers/v2):** `TenantPolicyPacks` — Northstar medium ≥$20k / high >$100k; Harbor medium ≥$10k / high >$50k. Scoring uses `findTenantId`; submit preview mirrors packs.
 - **Tenant vendor master (vendors/v2):** Dynamo/InMemory PK `TENANT#{tenantId}#VENDOR#{vendorId}`; seeds partitioned (northstar: acme/northstar-fund/summit; harbor: harbor-custody). Cross-tenant `vendorId` resolves empty → `NEW_BENEFICIARY` scoring path.
 - **Backend Shared (`com.wireapproval.shared`):** `domain/*` records/enums, `crypto/{AccountFingerprint,HashChainService,Timestamps}`, `error/*`.
@@ -30,6 +34,7 @@
 - `POST /api/v2/vendors/seed`, `GET /api/v2/vendors`, `POST /api/v2/vendors`, `PUT /api/v2/vendors/{vendorId}`, `DELETE /api/v2/vendors/{vendorId}` (deactivate) → `vendors.v2`
 - `POST /api/v2/transfers` → `transfers.v2` (policy-as-data; ASL wait 86400s)
 - `GET /api/v2/transfers`, `GET …/{id}`, `POST …/gates/{gateType}/{slot}/decision`
+- `POST /api/v2/invites/redeem` → `invites.v1` (Bearer Cognito; HMAC invite → Cognito groups)
 - `GET /health` → local readiness
 - `GET /api/local/audit-archive` → local Object Lock stand-in (`hashChainValid` entries)
 

@@ -58,3 +58,9 @@ output "google_sso_redirect_uri" {
   description = "Authorize this exact URI on the Google OAuth web client."
   value       = "https://${local.cognito_hosted_ui_domain}/oauth2/idpresponse"
 }
+
+output "invite_hmac_secret" {
+  description = "HMAC secret for ./scripts/mint-desk-invite (sensitive)."
+  value       = random_password.invite_hmac.result
+  sensitive   = true
+}

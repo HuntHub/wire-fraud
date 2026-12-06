@@ -12,13 +12,13 @@ Sign in with Google on the hosted desk. Cognito brokers Google OAuth; our JWT st
 | --- | --- |
 | Cognito IdP `Google` | Enabled when `google_oauth_client_id` + `google_oauth_client_secret` are set |
 | App client | `supported_identity_providers` includes `Google` |
-| Pre Token Generation V2 | For Google federated users only, `groupsToOverride` → configured tenants + one role (default: both demo tenants + `CONTROLLER`) |
-| Native demo users | Unchanged (alice…eve / password); Lambda no-ops for them |
+| Pre Token Generation V2 | No-op — role/tenant come from **signed invite redeem**, not blanket Google mapping |
+| Native demo users | Unchanged (alice…eve / password) |
 | Desk UI | “Continue with Google” → Hosted UI with `identity_provider=Google` |
 
 ## Non-goals
 
-Per-customer IdP registry UI, email-domain discovery, SCIM, pool-per-tenant.
+Per-customer IdP registry UI, email-domain discovery, SCIM, pool-per-tenant. See [GOLD_STANDARD_UPGRADES.md](../GOLD_STANDARD_UPGRADES.md).
 
 ## Operator setup (Google Cloud)
 
@@ -32,7 +32,8 @@ Per-customer IdP registry UI, email-domain discovery, SCIM, pool-per-tenant.
 
 ## Acceptance
 
-1. With Google vars set: desk shows Continue with Google; login yields session with `role_*` + `tenant_*`.
-2. API accepts the JWT (no persona headers).
-3. Without Google vars: stack unchanged; only Cognito password users.
-4. Users cannot pick a role in the UI.
+1. With Google vars set: desk shows Continue with Google.
+2. Google alone (no invite) does not yield a desk persona; email-bound invite redeem attaches `role_*` + `tenant_*`.
+3. API accepts the JWT (no persona headers).
+4. Without Google vars: stack unchanged; only Cognito password users.
+5. Users cannot pick a role in the UI.

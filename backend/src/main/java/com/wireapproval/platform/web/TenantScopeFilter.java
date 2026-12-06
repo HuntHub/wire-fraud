@@ -32,6 +32,10 @@ public class TenantScopeFilter extends OncePerRequestFilter {
         if ("/health".equals(path)) {
             return true;
         }
+        // Invite redeem attaches Cognito groups; identity is not fully formed yet.
+        if (path.startsWith("/api/v2/invites/")) {
+            return true;
+        }
         return path.startsWith("/api/local/");
     }
 

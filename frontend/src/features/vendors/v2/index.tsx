@@ -156,7 +156,7 @@ export default function VendorsDirectoryV2(props: DeskSlotProps) {
 
       <RequireRole
         allow={["FINANCE_MANAGER", "CONTROLLER"]}
-        fallback={<p className="text-sm text-[#4C6578]">Switch to Carol or Dave to create or edit vendors.</p>}
+        fallback={<p className="text-sm text-[#4C6578]">Vendor edits require a finance manager or controller.</p>}
       >
         <form
           className="space-y-3 rounded-sm bg-card p-4 ring-1 ring-line"

@@ -30,6 +30,13 @@ public final class CognitoJwtClaimsParser {
         return payload(authorizationHeader).flatMap(CognitoJwtClaimsParser::roleFromPayload);
     }
 
+    public static Optional<String> tryEmail(String authorizationHeader) {
+        return payload(authorizationHeader)
+                .map(json -> extractJsonString(json, "email"))
+                .filter(email -> email != null && !email.isBlank())
+                .map(String::trim);
+    }
+
     /**
      * Tenant allow-list from Cognito group membership ({@code tenant_<id>}), not custom attributes.
      */

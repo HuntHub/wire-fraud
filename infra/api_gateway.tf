@@ -36,6 +36,27 @@ resource "aws_iam_role_policy" "api_states" {
   policy = data.aws_iam_policy_document.api_states.json
 }
 
+data "aws_iam_policy_document" "api_cognito_groups" {
+  statement {
+    actions = [
+      "cognito-idp:AdminAddUserToGroup",
+      "cognito-idp:AdminGetUser",
+    ]
+    resources = [aws_cognito_user_pool.desk.arn]
+  }
+}
+
+resource "aws_iam_role_policy" "api_cognito_groups" {
+  name   = "invite-cognito-groups"
+  role   = aws_iam_role.api.id
+  policy = data.aws_iam_policy_document.api_cognito_groups.json
+}
+
+resource "random_password" "invite_hmac" {
+  length  = 48
+  special = false
+}
+
 resource "aws_lambda_function" "api" {
   function_name    = "wire-approval-api"
   role             = aws_iam_role.api.arn
@@ -56,6 +77,8 @@ resource "aws_lambda_function" "api" {
     variables = {
       TABLE_NAME               = aws_dynamodb_table.wire.name
       STATE_MACHINE_ARN_PREFIX = local.state_machine_arn_prefix
+      COGNITO_USER_POOL_ID     = aws_cognito_user_pool.desk.id
+      INVITE_HMAC_SECRET       = random_password.invite_hmac.result
     }
   }
 }
@@ -95,6 +118,14 @@ resource "aws_apigatewayv2_integration" "api" {
   integration_type       = "AWS_PROXY"
   integration_uri        = aws_lambda_alias.api.invoke_arn
   payload_format_version = "1.0"
+}
+
+resource "aws_apigatewayv2_route" "invites_redeem" {
+  api_id             = aws_apigatewayv2_api.http.id
+  route_key          = "POST /api/v2/invites/redeem"
+  target             = "integrations/${aws_apigatewayv2_integration.api.id}"
+  authorization_type = local.api_jwt_authorization.authorization_type
+  authorizer_id      = local.api_jwt_authorization.authorizer_id
 }
 
 resource "aws_apigatewayv2_stage" "default" {

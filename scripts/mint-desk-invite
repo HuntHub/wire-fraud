@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# Mint a signed desk invite link (tenant + role + email). Requires INVITE_HMAC_SECRET
+# or terraform output invite_hmac_secret.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+TENANT=""
+ROLE=""
+EMAIL=""
+TTL_SECONDS=604800
+DESK_URL=""
+
+usage() {
+  cat <<'EOF'
+Usage: ./scripts/mint-desk-invite --tenant harbor --role CONTROLLER --email you@gmail.com [--ttl-days 7] [--desk-url URL]
+
+Prints an onboarding URL with ?invite=<signed-token>. Email is required; redeem only succeeds for that account.
+EOF
+}
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --tenant) TENANT="$2"; shift 2 ;;
+    --role) ROLE="$2"; shift 2 ;;
+    --email) EMAIL="$2"; shift 2 ;;
+    --ttl-days) TTL_SECONDS=$(( "$2" * 86400 )); shift 2 ;;
+    --desk-url) DESK_URL="$2"; shift 2 ;;
+    -h|--help) usage; exit 0 ;;
+    *) echo "Unknown arg: $1" >&2; usage; exit 2 ;;
+  esac
+done
+
+if [[ -z "$TENANT" || -z "$ROLE" || -z "$EMAIL" ]]; then
+  usage
+  exit 2
+fi
+
+if [[ -z "${INVITE_HMAC_SECRET:-}" ]]; then
+  INVITE_HMAC_SECRET="$(cd "$ROOT/infra" && terraform output -raw invite_hmac_secret)"
+fi
+if [[ -z "$DESK_URL" ]]; then
+  DESK_URL="$(cd "$ROOT/infra" && terraform output -raw desk_url)"
+fi
+
+export INVITE_HMAC_SECRET TENANT ROLE EMAIL TTL_SECONDS DESK_URL
+python3 - <<'PY'
+import base64, hashlib, hmac, json, os, time, uuid, urllib.parse
+
+secret = os.environ["INVITE_HMAC_SECRET"].encode()
+tenant = os.environ["TENANT"].strip().lower()
+role = os.environ["ROLE"].strip().upper()
+email = os.environ["EMAIL"].strip().lower()
+ttl = int(os.environ["TTL_SECONDS"])
+desk = os.environ["DESK_URL"].rstrip("/") + "/"
+
+if "@" not in email:
+    raise SystemExit("email must look like an address")
+
+payload = {
+    "v": 1,
+    "tenantId": tenant,
+    "role": role,
+    "email": email,
+    "exp": int(time.time()) + ttl,
+    "jti": str(uuid.uuid4()),
+}
+
+raw = json.dumps(payload, separators=(",", ":"), sort_keys=False).encode()
+body = base64.urlsafe_b64encode(raw).decode().rstrip("=")
+sig = base64.urlsafe_b64encode(hmac.new(secret, body.encode(), hashlib.sha256).digest()).decode().rstrip("=")
+token = f"{body}.{sig}"
+print(f"{desk}?invite={urllib.parse.quote(token, safe='')}")
+PY

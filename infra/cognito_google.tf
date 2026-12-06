@@ -12,13 +12,13 @@ variable "google_oauth_client_secret" {
 }
 
 variable "google_sso_default_role" {
-  description = "Desk role group for Google federated users (no self-serve picker)."
+  description = "Unused (signed invites assign role_*). Kept for TF var compatibility."
   type        = string
   default     = "CONTROLLER"
 }
 
 variable "google_sso_tenants" {
-  description = "Tenant ids granted to Google federated users via pre-token group override."
+  description = "Unused (signed invites assign tenant_*). Kept for TF var compatibility."
   type        = list(string)
   default     = ["northstar", "harbor"]
 }

@@ -1,8 +1,14 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { CognitoAuthProvider, useCognitoAuth } from "../auth/CognitoAuthContext";
 import { PersonaProvider } from "../auth/PersonaContext";
-import { personaFromSession } from "../auth/cognitoSession";
+import {
+  clearPendingInvite,
+  personaFromSession,
+  readPendingInvite,
+  redeemDeskInvite,
+  refreshSessionTokens,
+} from "../auth/cognitoSession";
 import { TenantProvider } from "../auth/TenantContext";
 import { FlagProvider } from "../flags/FlagContext";
 import { DeskShell } from "./DeskShell";
@@ -18,20 +24,60 @@ const queryClient = new QueryClient({
 
 function AuthGate({ children }: { children: ReactNode }) {
   const auth = useCognitoAuth();
+  const [inviteError, setInviteError] = useState<string | null>(null);
+  const [redeeming, setRedeeming] = useState(false);
+  const pendingInvite = typeof window !== "undefined" ? readPendingInvite() : null;
+  const hasPersona = Boolean(auth.session && personaFromSession(auth.session));
+
+  useEffect(() => {
+    if (!auth.ready || !auth.session || hasPersona || !pendingInvite) {
+      return;
+    }
+    let cancelled = false;
+    setRedeeming(true);
+    setInviteError(null);
+    void (async () => {
+      try {
+        await redeemDeskInvite(auth.session!.accessToken, pendingInvite);
+        if (cancelled) {
+          return;
+        }
+        clearPendingInvite();
+        await refreshSessionTokens(auth.session!);
+        if (!cancelled) {
+          window.location.assign(window.location.pathname);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setInviteError(err instanceof Error ? err.message : "Could not finish signing in.");
+          setRedeeming(false);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [auth.ready, auth.session, hasPersona, pendingInvite]);
+
   if (!auth.enabled) {
     return children;
   }
   if (!auth.ready) {
-    return <p className="p-8 text-sm">Checking Cognito session…</p>;
+    return <p className="p-8 text-sm">Signing you in…</p>;
   }
   if (!auth.session) {
     return (
       <main className="mx-auto flex min-h-screen w-full min-w-0 max-w-lg flex-col justify-center gap-4 p-6 sm:p-8">
         <h1 className="text-2xl font-semibold">Wire Desk</h1>
         <p className="text-sm text-[#314556]">
-          Sign in to reach the hosted API. Demo operators: alice, bob, carol, dave, or eve (password from Terraform).
-          Google SSO uses your company/personal Google account; role comes from IdP mapping, not a self-serve picker.
+          Sign in to review and approve outgoing wires. If you were invited, use the same email that
+          received the invite.
         </p>
+        {pendingInvite && (
+          <p className="border border-line bg-white px-3 py-2 text-sm text-[#314556]">
+            Your invite is ready — continue below to join the desk.
+          </p>
+        )}
         {auth.error && (
           <p className="border border-stamp/40 bg-[#F8E8E4] px-3 py-2 text-sm text-stamp" role="alert">
             {auth.error}
@@ -53,18 +99,22 @@ function AuthGate({ children }: { children: ReactNode }) {
           }`}
           onClick={() => void auth.login()}
         >
-          Sign in with Cognito
+          Sign in
         </button>
       </main>
     );
   }
-  if (!personaFromSession(auth.session)) {
+  if (!hasPersona) {
+    if (redeeming || (pendingInvite && !inviteError)) {
+      return <p className="p-8 text-sm">Finishing setup…</p>;
+    }
     return (
       <main className="mx-auto flex min-h-screen w-full min-w-0 max-w-lg flex-col justify-center gap-4 p-6 sm:p-8">
         <h1 className="text-2xl font-semibold">Wire Desk</h1>
         <p className="border border-stamp/40 bg-[#F8E8E4] px-3 py-2 text-sm text-stamp" role="alert">
-          Signed in as {auth.session.username}, but this Cognito user has no role_* group. Sign out and use a
-          persona user (alice…eve) or desk-operator.
+          {inviteError
+            ? inviteError
+            : "This account is not on the desk yet. Ask an administrator for an invite, then sign in again."}
         </p>
         <button
           type="button"

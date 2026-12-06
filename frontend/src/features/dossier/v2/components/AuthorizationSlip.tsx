@@ -24,25 +24,25 @@ export function AuthorizationSlip({ persona, transfer, onSelectGate }: Authoriza
     <article className="perforation rounded-sm bg-card pl-6 shadow-slip ring-1 ring-line">
       <div className="grid gap-4 p-5 md:grid-cols-[minmax(0,1fr)_auto]">
         <div>
-          <p className="font-mono text-[11px] tracking-[0.18em] text-[#4C6578]">AUTHORIZATION SLIP</p>
+          <p className="text-[11px] font-semibold tracking-[0.18em] text-[#4C6578]">AUTHORIZATION SLIP</p>
           <h2 className="mt-1 text-2xl font-semibold">{transfer.vendorName}</h2>
-          <p className="mt-2 font-mono text-xl">{money(transfer.amount, transfer.currency)}</p>
+          <p className="mt-2 text-xl font-semibold">{money(transfer.amount, transfer.currency)}</p>
           <p className="mt-2 text-sm text-[#4C6578]">
-            Gate progress {resolved}/{transfer.gates.length || 0} settled · {pending} open
+            {resolved}/{transfer.gates.length || 0} approvals settled · {pending} open
           </p>
           <dl className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
             <DetailItem label="Routing" value={transfer.routingNumber} mono />
             <DetailItem label="Account" value={transfer.accountNumberMasked} mono />
-            <DetailItem label="Submitted by" value={transfer.submittedBy} mono />
-            <DetailItem label="Tier" value={transfer.approvalTier ?? "Pending score"} />
-            <DetailItem label="Score" value={String(transfer.riskScore)} mono />
+            <DetailItem label="Submitted by" value={transfer.submittedBy} />
+            <DetailItem label="Tier" value={transfer.approvalTier ? roleLabel(transfer.approvalTier) : "Pending score"} />
+            <DetailItem label="Risk score" value={String(transfer.riskScore)} />
             <DetailItem label="Callback" value={transfer.requiresCallback ? "Required" : "Not required"} />
           </dl>
           <div className="mt-3 flex flex-wrap gap-2">
-            {transfer.riskFlags.length === 0 && <span className="text-xs text-[#4C6578]">No risk flags.</span>}
+            {transfer.riskFlags.length === 0 && <span className="text-xs text-[#4C6578]">No risk signals.</span>}
             {transfer.riskFlags.map((flag) => (
-              <span key={flag} className="rounded-sm bg-[#F4E7CF] px-2 py-0.5 font-mono text-xs text-hold">
-                {flag}
+              <span key={flag} className="rounded-sm bg-[#F4E7CF] px-2 py-0.5 text-xs text-hold">
+                {roleLabel(flag)}
               </span>
             ))}
           </div>
@@ -50,17 +50,19 @@ export function AuthorizationSlip({ persona, transfer, onSelectGate }: Authoriza
         <StatusStamp status={transfer.status} />
       </div>
       <ol className="grid gap-3 border-t border-dashed border-line p-5 md:grid-cols-2">
-        {transfer.gates.length === 0 && <li className="text-sm text-[#4C6578]">Gates appear here when the workflow pauses.</li>}
+        {transfer.gates.length === 0 && (
+          <li className="text-sm text-[#4C6578]">Approvals appear here when the workflow pauses.</li>
+        )}
         {transfer.gates.map((gate, index) => {
           const reason = gateBlockReason(persona, transfer, gate);
           return (
             <li key={`${gate.gateType}-${gate.slot}`} className="border border-line bg-white p-3">
-              <p className="font-mono text-[11px] tracking-wider text-[#4C6578]">
-                Step {index + 1} · {gate.gateType} · {gate.slot} · {gateProgressLabel(gate)}
+              <p className="text-[11px] font-semibold tracking-wider text-[#4C6578]">
+                Step {index + 1} · {roleLabel(gate.gateType)} · {gateProgressLabel(gate)}
               </p>
               <p className="mt-1 text-sm font-semibold">{roleLabel(gate.requiredRole)}</p>
-              <p className="mt-3 border-b border-ink/30 font-mono text-sm">
-                {gate.resolvedBy ? `${gate.resolvedBy} · ${gate.status}` : "Signature line open"}
+              <p className="mt-3 border-b border-ink/30 text-sm">
+                {gate.resolvedBy ? `${gate.resolvedBy} · ${roleLabel(gate.status)}` : "Signature line open"}
               </p>
               {gate.notes && <p className="mt-2 text-sm text-[#314556]">{gate.notes}</p>}
               <div className="mt-3 min-h-[2.5rem]">

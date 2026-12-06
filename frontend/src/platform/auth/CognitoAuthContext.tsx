@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import {
   beginHostedUiLogin,
+  captureInviteFromUrl,
   clearSession,
   completeHostedUiLoginIfPresent,
   isCognitoEnabled,
@@ -31,6 +32,7 @@ export function CognitoAuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!enabled) return;
+    captureInviteFromUrl();
     let cancelled = false;
     void (async () => {
       try {

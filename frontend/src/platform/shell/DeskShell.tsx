@@ -4,14 +4,9 @@ import { PERSONAS } from "../../shared/domain/types";
 import { useCognitoAuth } from "../auth/CognitoAuthContext";
 import { usePersona } from "../auth/PersonaContext";
 import { useTenant } from "../auth/TenantContext";
-import { useActiveFlags, useFeatureVersionSelector } from "../flags/FlagContext";
 import { canAccessFeature, defaultFeatureForRole } from "../rbac/deskCapabilities";
-import {
-  FeatureSlot,
-  listRegisteredFeatures,
-  resolveFeatureVersion,
-} from "./FeatureSlot";
-import type { FeatureName, VersionKey } from "./slotTypes";
+import { FeatureSlot, listRegisteredFeatures } from "./FeatureSlot";
+import type { FeatureName } from "./slotTypes";
 
 const CORE_NAV_ORDER: ReadonlyArray<{ id: FeatureName; label: string }> = [
   { id: "submit", label: "Submit" },
@@ -35,12 +30,14 @@ function nyClock(now: Date): string {
   }).format(now);
 }
 
+function titleCase(value: string): string {
+  return value.replace(/\b\w/g, (char) => char.toUpperCase());
+}
+
 export function DeskShell() {
   const { persona, setPersona, lockedToSession } = usePersona();
   const { tenant, allowedTenants, setTenantId } = useTenant();
   const cognito = useCognitoAuth();
-  const activeFlags = useActiveFlags();
-  const selectVersionFlag = useFeatureVersionSelector();
   const registeredFeatures = useMemo(() => listRegisteredFeatures(), []);
 
   const navItems = useMemo(() => {
@@ -53,14 +50,6 @@ export function DeskShell() {
       .map((entry) => ({ id: entry.feature, label: formatFeatureLabel(entry.feature) }));
     return [...core, ...extras].filter((item) => canAccessFeature(persona.role, item.id));
   }, [persona.role, registeredFeatures]);
-
-  const multiVersionSlots = useMemo(
-    () =>
-      registeredFeatures.filter(
-        (entry) => entry.versions.length > 1 && canAccessFeature(persona.role, entry.feature),
-      ),
-    [persona.role, registeredFeatures],
-  );
 
   const [requestedView, setRequestedView] = useState<FeatureName | null>(null);
   const [selectedTransferId, setSelectedTransferId] = useState<string | null>(null);
@@ -80,88 +69,57 @@ export function DeskShell() {
     setRequestedView("dossier");
   }
 
-  function cycleSlotVersion(feature: FeatureName, versions: ReadonlyArray<VersionKey>) {
-    const current = resolveFeatureVersion(feature, versions, activeFlags) ?? versions[0];
-    const nextIndex = (versions.indexOf(current) + 1) % versions.length;
-    const nextVersion = versions[nextIndex];
-    const flagKey = nextIndex === 0 ? null : `${feature}_${nextVersion}`;
-    selectVersionFlag(feature, flagKey);
-  }
-
   return (
     <div className="min-h-screen w-full min-w-0 overflow-x-hidden overscroll-x-none text-ink">
       <header className="w-full overflow-x-hidden bg-deep text-[#D5E4F2]">
         <div className="mx-auto flex w-full min-w-0 max-w-6xl flex-col gap-4 px-4 py-4 md:px-6">
           <div className="flex min-w-0 flex-wrap items-end justify-between gap-3">
             <div className="min-w-0">
-              <p className="font-mono text-[11px] tracking-[0.28em] text-[#8FB4D4]">WIRE DESK</p>
+              <p className="text-[11px] font-semibold tracking-[0.28em] text-[#8FB4D4]">WIRE DESK</p>
               <h1 className="text-xl font-semibold tracking-tight text-white sm:text-2xl">
                 Nothing moves on one signature.
               </h1>
             </div>
             <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-              {multiVersionSlots.map(({ feature, versions }) => {
-                const activeVersion =
-                  resolveFeatureVersion(feature, versions, activeFlags) ?? versions[0];
-                const isExperimental = activeVersion !== versions[0];
-                return (
-                  <button
-                    key={feature}
-                    type="button"
-                    onClick={() => cycleSlotVersion(feature, versions)}
-                    aria-label={`Switch ${feature} slice version`}
-                    className={`rounded-sm border px-2.5 py-1 font-mono text-[11px] tracking-wider ${
-                      isExperimental
-                        ? "border-[#F4C56D] bg-[#1C4E7D] text-[#F4C56D]"
-                        : "border-[#35597A] bg-transparent text-[#A9C6DE]"
-                    }`}
-                  >
-                    SLOT {feature}: {activeVersion} ({versions.join("/")})
-                  </button>
-                );
-              })}
-              <p className="font-mono text-xs text-[#D5E4F2]">New York {clock}</p>
+              <p className="text-xs text-[#D5E4F2]">New York {clock}</p>
               {cognito.enabled && cognito.session && (
                 <button
                   type="button"
-                  className="max-w-full truncate rounded-sm border border-[#35597A] px-2.5 py-1 font-mono text-[11px] tracking-wider text-[#A9C6DE]"
+                  className="rounded-sm border border-[#35597A] px-2.5 py-1 text-[11px] font-semibold tracking-wide text-[#A9C6DE]"
                   onClick={() => cognito.logout()}
                 >
-                  Sign out ({cognito.session.username})
+                  Sign out
                 </button>
               )}
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <p className="font-mono text-[11px] tracking-wider text-[#8FB4D4]">TENANT</p>
-            {allowedTenants.map((candidate) => {
-              const active = candidate.id === tenant.id;
-              return (
-                <button
-                  key={candidate.id}
-                  type="button"
-                  onClick={() => setTenantId(candidate.id)}
-                  className={`rounded-sm border px-3 py-1.5 text-sm ${
-                    active
-                      ? "border-[#F4C56D] bg-[#1C4E7D] text-white"
-                      : "border-[#35597A] bg-transparent text-[#D5E4F2]"
-                  }`}
-                >
-                  {candidate.name}
-                </button>
-              );
-            })}
-          </div>
+          {allowedTenants.length > 1 && (
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-[11px] font-semibold tracking-wider text-[#8FB4D4]">ORGANIZATION</p>
+              {allowedTenants.map((candidate) => {
+                const active = candidate.id === tenant.id;
+                return (
+                  <button
+                    key={candidate.id}
+                    type="button"
+                    onClick={() => setTenantId(candidate.id)}
+                    className={`rounded-sm border px-3 py-1.5 text-sm ${
+                      active
+                        ? "border-[#F4C56D] bg-[#1C4E7D] text-white"
+                        : "border-[#35597A] bg-transparent text-[#D5E4F2]"
+                    }`}
+                  >
+                    {candidate.name}
+                  </button>
+                );
+              })}
+            </div>
+          )}
           {lockedToSession ? (
             <div className="rounded-sm border border-[#F4C56D] bg-[#1C4E7D] px-3 py-2 text-left sm:max-w-sm">
-              <p className="font-mono text-[11px] tracking-wider text-[#F4C56D]">SIGNED IN</p>
-              <p className="mt-1 font-mono text-[11px] tracking-wider">::{persona.userId}</p>
+              <p className="text-[11px] font-semibold tracking-wider text-[#F4C56D]">SIGNED IN</p>
               <p className="mt-1 text-sm text-white">{persona.name}</p>
-              <p className="block truncate text-xs text-[#A9C6DE]">{persona.duty}</p>
-              <p className="mt-1 truncate font-mono text-[10px] tracking-wide text-[#8FB4D4]">{persona.role}</p>
-              <p className="mt-2 text-xs text-[#A9C6DE]">
-                Actor comes from Cognito. Sign out and sign in as another operator to change role.
-              </p>
+              <p className="mt-0.5 text-xs text-[#A9C6DE]">{titleCase(persona.duty)}</p>
             </div>
           ) : (
             <div className="flex min-w-0 flex-wrap gap-2" role="radiogroup" aria-label="Operator">
@@ -180,11 +138,9 @@ export function DeskShell() {
                         : "border-[#35597A] bg-transparent text-[#D5E4F2]"
                     }`}
                   >
-                    <span className="block font-mono text-[11px] tracking-wider">::{candidate.userId}</span>
-                    <span className="mt-1 block text-sm">{candidate.name}</span>
-                    <span className="block truncate text-xs text-[#A9C6DE]">{candidate.duty}</span>
-                    <span className="mt-1 block truncate font-mono text-[10px] tracking-wide text-[#8FB4D4]">
-                      {candidate.role}
+                    <span className="block text-sm">{candidate.name}</span>
+                    <span className="mt-1 block truncate text-xs text-[#A9C6DE]">
+                      {titleCase(candidate.duty)}
                     </span>
                   </button>
                 );

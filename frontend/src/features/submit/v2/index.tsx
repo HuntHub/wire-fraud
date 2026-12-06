@@ -113,7 +113,7 @@ export default function SubmitWireFeatureV2({ onStageTransfer, onOpenDossier }: 
         onSubmit={(event) => {
           event.preventDefault();
           if (persona.role !== "SUBMITTER") {
-            setValidationError("Switch to Alice, the submitter, before sending a wire.");
+            setValidationError("Only a submitter can send a wire.");
             return;
           }
           setValidationError(null);
@@ -185,13 +185,12 @@ export default function SubmitWireFeatureV2({ onStageTransfer, onOpenDossier }: 
         >
           Edited bank details are scored as a change against the verified profile.
         </p>
-        <p className="mt-4 break-all font-mono text-xs text-[#4C6578]">Idempotency key {idempotencyKey}</p>
         <p
           className={`mt-3 text-sm text-stamp ${activeError ? "" : "invisible"}`}
           role={activeError ? "alert" : undefined}
           aria-hidden={!activeError}
         >
-          {activeError ?? "Switch to Alice, the submitter, before sending a wire."}
+          {activeError ?? "Only a submitter can send a wire."}
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
           <button

@@ -11,6 +11,7 @@ export type CognitoConfig = {
 export type CognitoSession = {
   accessToken: string;
   idToken: string;
+  refreshToken?: string;
   expiresAt: number;
   username: string;
 };
@@ -22,6 +23,12 @@ const ROLE_VALUES = new Set<Role>([
   "CONTROLLER",
   "VP_FINANCE",
 ]);
+
+function storageKey(suffix: string): string {
+  return `${STORAGE_PREFIX}${suffix}`;
+}
+
+const INVITE_STORAGE_KEY = storageKey("invite");
 
 function configured(): CognitoConfig | null {
   const domain = import.meta.env.VITE_COGNITO_DOMAIN?.replace(/\/$/, "");
@@ -37,8 +44,25 @@ export function isCognitoEnabled(): boolean {
   return configured() != null;
 }
 
-function storageKey(suffix: string): string {
-  return `${STORAGE_PREFIX}${suffix}`;
+export function captureInviteFromUrl(): string | null {
+  const params = new URLSearchParams(window.location.search);
+  const invite = params.get("invite");
+  if (invite) {
+    sessionStorage.setItem(INVITE_STORAGE_KEY, invite);
+    params.delete("invite");
+    const next = params.toString();
+    const path = `${window.location.pathname}${next ? `?${next}` : ""}${window.location.hash}`;
+    window.history.replaceState({}, document.title, path);
+  }
+  return sessionStorage.getItem(INVITE_STORAGE_KEY);
+}
+
+export function readPendingInvite(): string | null {
+  return sessionStorage.getItem(INVITE_STORAGE_KEY);
+}
+
+export function clearPendingInvite(): void {
+  sessionStorage.removeItem(INVITE_STORAGE_KEY);
 }
 
 function randomString(bytes = 32): string {
@@ -143,12 +167,14 @@ export async function completeHostedUiLoginIfPresent(): Promise<CognitoSession |
   const json = (await response.json()) as {
     access_token: string;
     id_token: string;
+    refresh_token?: string;
     expires_in: number;
   };
   const username = usernameFromJwt(json.id_token) ?? usernameFromJwt(json.access_token) ?? "operator";
   const session: CognitoSession = {
     accessToken: json.access_token,
     idToken: json.id_token,
+    refreshToken: json.refresh_token,
     expiresAt: Date.now() + json.expires_in * 1000 - 30_000,
     username,
   };
@@ -157,6 +183,69 @@ export async function completeHostedUiLoginIfPresent(): Promise<CognitoSession |
   sessionStorage.removeItem(storageKey("state"));
   window.history.replaceState({}, document.title, window.location.pathname);
   return session;
+}
+
+export async function refreshSessionTokens(session: CognitoSession): Promise<CognitoSession> {
+  const config = configured();
+  if (!config) {
+    throw new Error("Cognito is not configured.");
+  }
+  if (!session.refreshToken) {
+    throw new Error("No refresh token available; sign in again after redeeming the invite.");
+  }
+  const body = new URLSearchParams({
+    grant_type: "refresh_token",
+    client_id: config.clientId,
+    refresh_token: session.refreshToken,
+  });
+  const response = await fetch(`https://${config.domain}/oauth2/token`, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body,
+  });
+  if (!response.ok) {
+    throw new Error(`Cognito refresh failed (${response.status}).`);
+  }
+  const json = (await response.json()) as {
+    access_token: string;
+    id_token?: string;
+    expires_in: number;
+  };
+  const next: CognitoSession = {
+    accessToken: json.access_token,
+    idToken: json.id_token ?? session.idToken,
+    refreshToken: session.refreshToken,
+    expiresAt: Date.now() + json.expires_in * 1000 - 30_000,
+    username: usernameFromJwt(json.id_token ?? session.idToken) ?? session.username,
+  };
+  sessionStorage.setItem(storageKey("session"), JSON.stringify(next));
+  return next;
+}
+
+export async function redeemDeskInvite(accessToken: string, inviteToken: string): Promise<void> {
+  const base = import.meta.env.VITE_API_BASE_URL?.replace(/\/$/, "");
+  if (!base) {
+    throw new Error("VITE_API_BASE_URL is not set.");
+  }
+  const response = await fetch(`${base}/api/v2/invites/redeem`, {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${accessToken}`,
+      "content-type": "application/json",
+      "x-tenant-id": "northstar",
+    },
+    body: JSON.stringify({ inviteToken }),
+  });
+  if (!response.ok) {
+    let message = `${response.status} ${response.statusText}`;
+    try {
+      const body = (await response.json()) as { message?: string };
+      if (body.message) message = body.message;
+    } catch {
+      // keep status text
+    }
+    throw new Error(message);
+  }
 }
 
 export function logoutHostedUi(): void {
