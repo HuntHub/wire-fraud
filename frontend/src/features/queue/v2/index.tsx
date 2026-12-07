@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { usePersona } from "../../../platform/auth/PersonaContext";
 import { useTenant } from "../../../platform/auth/TenantContext";
+import { useFlash } from "../../../platform/feedback/FlashContext";
 import type { DeskSlotProps } from "../../../platform/shell/slotTypes";
 import type { Gate } from "../../../shared/domain/types";
 import { QueueTriageSkeleton } from "../../../shared/ui/Skeleton";
@@ -13,6 +14,7 @@ import { TriageWireCard } from "./components/TriageWireCard";
 export default function QueueFeatureV2({ onOpenDossier }: DeskSlotProps) {
   const { persona } = usePersona();
   const { tenant } = useTenant();
+  const flash = useFlash();
   const queryClient = useQueryClient();
   const [lane, setLane] = useState<TriageLane>("OPEN");
   const [sortBy, setSortBy] = useState<TriageSort>("RISK_DESC");
@@ -44,6 +46,10 @@ export default function QueueFeatureV2({ onOpenDossier }: DeskSlotProps) {
         queryClient.invalidateQueries({ queryKey: ["transfers"] }),
         queryClient.invalidateQueries({ queryKey: ["transfer", params.transferId] }),
       ]);
+      flash.success(params.decision === "APPROVE" ? "Approval recorded." : "Rejection recorded.");
+    },
+    onError: (error) => {
+      flash.error(error instanceof Error ? error.message : "Could not record that decision.");
     },
   });
 

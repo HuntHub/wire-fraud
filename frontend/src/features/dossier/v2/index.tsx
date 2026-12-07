@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { usePersona } from "../../../platform/auth/PersonaContext";
+import { useFlash } from "../../../platform/feedback/FlashContext";
 import type { DeskSlotProps } from "../../../platform/shell/slotTypes";
 import type { Gate } from "../../../shared/domain/types";
 import { DossierSkeleton } from "../../../shared/ui/Skeleton";
@@ -11,6 +12,7 @@ import { GateDecisionModal } from "./components/GateDecisionModal";
 
 export default function DossierFeatureV2({ selectedTransferId }: DeskSlotProps) {
   const { persona } = usePersona();
+  const flash = useFlash();
   const queryClient = useQueryClient();
   const [activeGate, setActiveGate] = useState<Gate | null>(null);
   const [notes, setNotes] = useState("");
@@ -25,11 +27,15 @@ export default function DossierFeatureV2({ selectedTransferId }: DeskSlotProps) 
   const decisionMutation = useMutation({
     mutationFn: ({ gate, decision, gateNotes }: { gate: Gate; decision: "APPROVE" | "REJECT"; gateNotes: string }) =>
       decideGate(persona, selectedTransferId!, gate.gateType, gate.slot, decision, gateNotes),
-    onSuccess: (updated) => {
+    onSuccess: (updated, variables) => {
       queryClient.setQueryData(["transfers", "detail", selectedTransferId, persona.userId, persona.role], updated);
       void queryClient.invalidateQueries({ queryKey: ["transfers"] });
       setActiveGate(null);
       setNotes("");
+      flash.success(variables.decision === "APPROVE" ? "Approval recorded." : "Rejection recorded.");
+    },
+    onError: (error) => {
+      flash.error(error instanceof Error ? error.message : "Could not record that decision.");
     },
   });
 

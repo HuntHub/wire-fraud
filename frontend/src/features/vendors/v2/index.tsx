@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { usePersona } from "../../../platform/auth/PersonaContext";
 import { useTenant } from "../../../platform/auth/TenantContext";
+import { useFlash } from "../../../platform/feedback/FlashContext";
 import { RequireRole } from "../../../platform/rbac/RequireRole";
 import type { DeskSlotProps } from "../../../platform/shell/slotTypes";
 import type { Vendor } from "../../../shared/domain/types";
@@ -28,6 +29,7 @@ export default function VendorsDirectoryV2(props: DeskSlotProps) {
   void props;
   const { persona } = usePersona();
   const { tenant } = useTenant();
+  const flash = useFlash();
   const queryClient = useQueryClient();
   const [form, setForm] = useState<VendorWriteBody>(EMPTY_FORM);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -45,9 +47,14 @@ export default function VendorsDirectoryV2(props: DeskSlotProps) {
       return createVendor(persona, form);
     },
     onSuccess: async () => {
+      const wasEdit = editingId != null;
       setForm(EMPTY_FORM);
       setEditingId(null);
       await queryClient.invalidateQueries({ queryKey: ["vendors-directory", tenant.id] });
+      flash.success(wasEdit ? "Vendor updated." : "Vendor added.");
+    },
+    onError: (error) => {
+      flash.error(error instanceof Error ? error.message : "Could not save the vendor.");
     },
   });
 
@@ -59,6 +66,10 @@ export default function VendorsDirectoryV2(props: DeskSlotProps) {
         setForm(EMPTY_FORM);
       }
       await queryClient.invalidateQueries({ queryKey: ["vendors-directory", tenant.id] });
+      flash.success("Vendor deactivated.");
+    },
+    onError: (error) => {
+      flash.error(error instanceof Error ? error.message : "Could not deactivate the vendor.");
     },
   });
 

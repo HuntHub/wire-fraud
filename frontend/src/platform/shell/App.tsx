@@ -10,6 +10,7 @@ import {
   refreshSessionTokens,
 } from "../auth/cognitoSession";
 import { TenantProvider } from "../auth/TenantContext";
+import { FlashProvider } from "../feedback/FlashContext";
 import { FlagProvider } from "../flags/FlagContext";
 import { DeskShell } from "./DeskShell";
 
@@ -136,9 +137,11 @@ export function App() {
         <FlagProvider>
           <PersonaProvider>
             <TenantProvider>
-              <AuthGate>
-                <DeskShell />
-              </AuthGate>
+              <FlashProvider>
+                <AuthGate>
+                  <DeskShell />
+                </AuthGate>
+              </FlashProvider>
             </TenantProvider>
           </PersonaProvider>
         </FlagProvider>
