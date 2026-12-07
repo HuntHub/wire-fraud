@@ -1,22 +1,40 @@
-# GitHub Actions OIDC → AWS deploy role. Narrow trust (repo + main); CI is the
-# release authority. Local AWS user credentials are break-glass only.
+# GitHub Actions OIDC → AWS deploy role. Narrow trust (this repo + main).
+# GitHub's sub claim includes numeric IDs: repo:OWNER@OWNER_ID/REPO@REPO_ID:ref:...
 
 variable "github_repository" {
-  description = "GitHub org/repo allowed to assume the deploy role via OIDC."
+  description = "GitHub owner/name (display form)."
   type        = string
   default     = "HuntHub/wire-fraud"
 }
 
+variable "github_owner_id" {
+  description = "Numeric GitHub owner/org id (OIDC sub)."
+  type        = string
+  default     = "105337456"
+}
+
+variable "github_repository_id" {
+  description = "Numeric GitHub repository id (OIDC sub)."
+  type        = string
+  default     = "1466151182"
+}
+
 variable "github_deploy_ref" {
-  description = "Git ref claim for OIDC (main branch deploys)."
+  description = "Git ref claim suffix for OIDC (main branch deploys)."
   type        = string
   default     = "ref:refs/heads/main"
+}
+
+locals {
+  github_owner = split("/", var.github_repository)[0]
+  github_name  = split("/", var.github_repository)[1]
+  # Modern Actions OIDC subject (unique owner/repo ids).
+  github_oidc_sub_prefix = "repo:${local.github_owner}@${var.github_owner_id}/${local.github_name}@${var.github_repository_id}"
 }
 
 resource "aws_iam_openid_connect_provider" "github" {
   url            = "https://token.actions.githubusercontent.com"
   client_id_list = ["sts.amazonaws.com"]
-  # GitHub has rotated intermediate CAs; keep both well-known Actions thumbprints.
   thumbprint_list = [
     "6938fd4d98bab03faadb97b34396831e3780aea1",
     "1c58a3a8518e8759bf075b76b750d4f2df264fcd",
@@ -40,13 +58,12 @@ data "aws_iam_policy_document" "gha_deploy_assume" {
       values   = ["sts.amazonaws.com"]
     }
 
-    # Repo-scoped (not account-wide). Allow main ref and workflow_dispatch from this repo.
     condition {
       test     = "StringLike"
       variable = "token.actions.githubusercontent.com:sub"
       values = [
-        "repo:${var.github_repository}:${var.github_deploy_ref}",
-        "repo:${var.github_repository}:*",
+        "${local.github_oidc_sub_prefix}:${var.github_deploy_ref}",
+        "${local.github_oidc_sub_prefix}:*",
       ]
     }
   }
@@ -58,8 +75,6 @@ resource "aws_iam_role" "gha_deploy" {
   description        = "GitHub Actions deploy role for ${var.github_repository} (main)"
 }
 
-# Single-workload account: AdministratorAccess + tight OIDC trust.
-# Scope down when this account hosts unrelated systems.
 resource "aws_iam_role_policy_attachment" "gha_deploy_admin" {
   role       = aws_iam_role.gha_deploy.name
   policy_arn = "arn:${data.aws_partition.current.partition}:iam::aws:policy/AdministratorAccess"
