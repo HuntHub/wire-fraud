@@ -9,7 +9,7 @@ Configure GitHub branch protection (or rulesets) on `main` with the jobs below.
 2. `Independent Architectural Audit` (deterministic `./scripts/audit-architecture`; fails closed)
 
 ## Production deploy
-- `Deploy` (`.github/workflows/deploy.yml`) runs on `main` via GitHub OIDC → `wire-approval-gha-deploy`. It is the release authority (verify → ship-backend → frontend). Not a PR required check — a post-merge ship.
+- `Deploy` (`.github/workflows/deploy.yml`) runs on `main` via GitHub OIDC → `wire-approval-gha-deploy`. Path-filtered jobs: **Deploy BE**, **Deploy infra**, **Deploy FE**. Not a PR required check — a post-merge ship.
 - Free-tier: public repo + `ubuntu-latest` only; doc-only pushes are `paths-ignore`d so they do not burn a ship.
 
 ## Review / merge rules

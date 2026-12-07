@@ -1,9 +1,9 @@
 name: Deploy
 
 # Production release authority on main (OIDC → AWS), path-filtered:
-# - backend/** → ship-backend (Java shaded JAR → all Lambdas)
-# - infra/** only → Terraform apply with existing JAR pin (no republish)
-# - frontend/** → desk SPA only
+# - backend/** → Deploy BE
+# - infra/** only → Deploy infra
+# - frontend/** → Deploy FE
 on:
   push:
     branches: [main]
@@ -49,8 +49,8 @@ jobs:
               - 'scripts/bootstrap-tf-backend'
               - 'scripts/seed-google-sso-ssm'
 
-  ship-backend:
-    name: Ship Java backend
+  deploy-be:
+    name: Deploy BE
     needs: changes
     if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
@@ -89,7 +89,7 @@ jobs:
       - name: Deterministic verify
         run: ./scripts/verify
 
-      - name: Ship backend (immutable JAR → Terraform)
+      - name: Ship backend
         run: ./scripts/ship-backend
 
       - name: Report
@@ -98,8 +98,8 @@ jobs:
           echo "jar_release=$(terraform output -raw jar_release)"
           echo "api_url=$(terraform output -raw api_url)"
 
-  apply-infra:
-    name: Apply infra (no JAR republish)
+  deploy-infra:
+    name: Deploy infra
     needs: changes
     if: github.event_name != 'workflow_dispatch' && needs.changes.outputs.infra == 'true' && needs.changes.outputs.backend != 'true'
     runs-on: ubuntu-latest
@@ -119,16 +119,18 @@ jobs:
           role-to-assume: arn:aws:iam::471112682820:role/wire-approval-gha-deploy
           aws-region: ${{ env.AWS_REGION }}
 
-      - name: Pin current JAR release (unchanged)
+      - name: Terraform init
+        run: terraform -chdir=infra init -input=false
+
+      - name: Pin current JAR release
         run: ./scripts/pull-jar-release
 
       - name: Terraform fmt/validate
         run: |
           terraform -chdir=infra fmt -check -recursive
-          terraform -chdir=infra init -input=false
           terraform -chdir=infra validate
 
-      - name: Plan + assert (no ALLOW_JAR_PUBLISH)
+      - name: Plan + assert
         run: |
           terraform -chdir=infra plan -input=false -out=/tmp/wire-infra.tfplan
           ./scripts/assert-tf-plan /tmp/wire-infra.tfplan
@@ -136,8 +138,8 @@ jobs:
       - name: Apply
         run: terraform -chdir=infra apply -input=false /tmp/wire-infra.tfplan
 
-  publish-frontend:
-    name: Publish desk SPA
+  deploy-fe:
+    name: Deploy FE
     needs: changes
     if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
@@ -161,7 +163,7 @@ jobs:
           role-to-assume: arn:aws:iam::471112682820:role/wire-approval-gha-deploy
           aws-region: ${{ env.AWS_REGION }}
 
-      - name: Terraform init (remote state for outputs)
+      - name: Terraform init
         run: terraform -chdir=infra init -input=false
 
       - name: Publish desk SPA

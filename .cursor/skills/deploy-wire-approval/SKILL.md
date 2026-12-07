@@ -11,10 +11,11 @@ description: Builds the wire-approval Java 21 backend JAR and deploys it with Te
 
 | Path change | Job |
 |-------------|-----|
-| `backend/**` | `ship-backend` — verify + immutable JAR → all jar Lambdas (API, archiver, transfer workers) |
-| `infra/**` only | `apply-infra` — Terraform with existing JAR pin (no Lambda code republish) |
-| `frontend/**` | `publish-frontend` — CloudFront desk SPA |
+| `backend/**` | **Deploy BE** — verify + immutable JAR → Lambdas |
+| `infra/**` only | **Deploy infra** — Terraform apply |
+| `frontend/**` | **Deploy FE** — CloudFront desk SPA |
 | docs only | no deploy jobs |
+| `workflow_dispatch` | **Deploy BE** + **Deploy FE** |
 
 OIDC → `wire-approval-gha-deploy`. Remote state: S3 + DynamoDB lock. **CI is the release authority**; laptop is break-glass only.
 

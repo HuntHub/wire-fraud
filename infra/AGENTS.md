@@ -19,7 +19,7 @@
 - **In-Flight Workflow Isolation:** Step Functions `waitForTaskToken` states pause up to 24 hours (`TimeoutSeconds: 86400`). Breaking workflow changes must instantiate `module "transfers_v<N+1>"` (`version_tag = "v<N+1>"`, `name_suffix = "-v<N+1>"`) in `infra/main.tf` alongside `transfers_v<N>` until `transfers_v<N>` has `0` `RUNNING` executions.
 - **Immutable JAR releases:** Backend bytes live at `s3://$artifacts_bucket/releases/<git-sha>/wire-approval-engine.jar`. Terraform pins `jar_release` + `jar_base64sha256` via gitignored `release.auto.tfvars` (from `./scripts/ship-backend` or `./scripts/pull-jar-release`). Lambdas use `s3_bucket` / `s3_key` / `source_code_hash` — not local `filename`.
 - **Atomic shaded JAR:** One release pin feeds `aws_lambda_function.api`, `aws_lambda_function.archiver`, and all `module.transfers_v2` workers. Never `-target` a subset. Backend ship = `./scripts/ship-backend` (`ALLOW_JAR_PUBLISH=1`).
-- **Infra-only applies:** Do **not** re-package. Pull the pin if needed, then plan/apply; unchanged pin ⇒ no Lambda code updates. `./scripts/assert-tf-plan` fails closed on surprise jar churn.
+- **Deploy infra (CI):** Pull the current JAR pin, then Terraform plan/apply. `./scripts/assert-tf-plan` fails closed on surprise jar churn.
 - **Google SSO credentials:** Live in SSM (`./scripts/seed-google-sso-ssm`). Empty `TF_VAR_google_oauth_*` must not destroy the Cognito Google IdP.
 - **Plan gate:** `./scripts/assert-tf-plan <plan.tfplan>` after every `terraform plan -out=...` and before `terraform apply`.
 
