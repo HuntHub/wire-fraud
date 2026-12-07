@@ -65,10 +65,10 @@ resource "aws_lambda_function" "api" {
   memory_size      = 1024
   timeout          = 29
   handler          = "com.wireapproval.platform.runtime.StreamLambdaHandler::handleRequest"
-  s3_bucket         = local.jar_s3_bucket
-  s3_key            = local.jar_s3_key
-  source_code_hash  = local.jar_hash
-  publish           = true
+  s3_bucket        = local.jar_s3_bucket
+  s3_key           = local.jar_s3_key
+  source_code_hash = local.jar_hash
+  publish          = true
 
   snap_start {
     apply_on = "PublishedVersions"

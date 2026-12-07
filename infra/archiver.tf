@@ -53,10 +53,10 @@ resource "aws_lambda_function" "archiver" {
   memory_size      = 1024
   timeout          = 30
   handler          = "com.wireapproval.platform.archiver.AuditStreamArchiverHandler::handleRequest"
-  s3_bucket         = local.jar_s3_bucket
-  s3_key            = local.jar_s3_key
-  source_code_hash  = local.jar_hash
-  publish           = true
+  s3_bucket        = local.jar_s3_bucket
+  s3_key           = local.jar_s3_key
+  source_code_hash = local.jar_hash
+  publish          = true
 
   snap_start {
     apply_on = "PublishedVersions"
