@@ -7,16 +7,16 @@ description: Builds the wire-approval Java 21 backend JAR and deploys it with Te
 
 ## Production path (source of truth)
 
-**GitHub Actions `Deploy` workflow** (`.github/workflows/deploy.yml`) on `main`:
+**GitHub Actions `Deploy` workflow** (`.github/workflows/deploy.yml`) on `main`, path-filtered:
 
-1. OIDC → IAM role `wire-approval-gha-deploy` (no long-lived access keys)
-2. `./scripts/verify`
-3. `./scripts/ship-backend` — package → S3 `releases/<git-sha>/` → pin → Terraform apply (all jar Lambdas)
-4. `deploy-frontend.sh` — CloudFront desk
+| Path change | Job |
+|-------------|-----|
+| `backend/**` | `ship-backend` — verify + immutable JAR → all jar Lambdas (API, archiver, transfer workers) |
+| `infra/**` only | `apply-infra` — Terraform with existing JAR pin (no Lambda code republish) |
+| `frontend/**` | `publish-frontend` — CloudFront desk SPA |
+| docs only | no deploy jobs |
 
-Remote Terraform state: S3 `wire-approval-tfstate-<account>` + DynamoDB lock `wire-approval-terraform-locks` (`./scripts/bootstrap-tf-backend` once).
-
-Interview / ops framing: **CI is the release authority**; the laptop is not.
+OIDC → `wire-approval-gha-deploy`. Remote state: S3 + DynamoDB lock. **CI is the release authority**; laptop is break-glass only.
 
 ## Break-glass (local)
 

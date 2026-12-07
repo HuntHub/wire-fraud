@@ -1,14 +1,12 @@
 name: Deploy
 
-# Production release path: main is the only ship authority (OIDC → AWS).
-# Free-tier friendly: standard ubuntu-latest only; skip no-op doc-only pushes.
+# Production release authority on main (OIDC → AWS), path-filtered:
+# - backend/** → ship-backend (Java shaded JAR → all Lambdas)
+# - infra/** only → Terraform apply with existing JAR pin (no republish)
+# - frontend/** → desk SPA only
 on:
   push:
     branches: [main]
-    paths-ignore:
-      - "**/*.md"
-      - ".cursor/stories/**"
-      - ".cursor/GOLD_STANDARD_UPGRADES.md"
   workflow_dispatch:
 
 concurrency:
@@ -24,8 +22,37 @@ env:
   TF_IN_AUTOMATION: "true"
 
 jobs:
-  deploy:
-    name: Ship backend + desk
+  changes:
+    name: Detect paths
+    runs-on: ubuntu-latest
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      frontend: ${{ steps.filter.outputs.frontend }}
+      infra: ${{ steps.filter.outputs.infra }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            backend:
+              - 'backend/**'
+              - 'scripts/ship-backend'
+              - 'scripts/assert-tf-plan'
+              - '.cursor/skills/deploy-wire-approval/scripts/package-backend.sh'
+            frontend:
+              - 'frontend/**'
+              - '.cursor/skills/deploy-wire-approval/scripts/deploy-frontend.sh'
+            infra:
+              - 'infra/**'
+              - 'scripts/pull-jar-release'
+              - 'scripts/bootstrap-tf-backend'
+              - 'scripts/seed-google-sso-ssm'
+
+  ship-backend:
+    name: Ship Java backend
+    needs: changes
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -40,6 +67,75 @@ jobs:
           cache: maven
           cache-dependency-path: backend/pom.xml
 
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+          terraform_wrapper: false
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::471112682820:role/wire-approval-gha-deploy
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Deterministic verify
+        run: ./scripts/verify
+
+      - name: Ship backend (immutable JAR → Terraform)
+        run: ./scripts/ship-backend
+
+      - name: Report
+        run: |
+          cd infra
+          echo "jar_release=$(terraform output -raw jar_release)"
+          echo "api_url=$(terraform output -raw api_url)"
+
+  apply-infra:
+    name: Apply infra (no JAR republish)
+    needs: changes
+    if: github.event_name != 'workflow_dispatch' && needs.changes.outputs.infra == 'true' && needs.changes.outputs.backend != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+          terraform_wrapper: false
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::471112682820:role/wire-approval-gha-deploy
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Pin current JAR release (unchanged)
+        run: ./scripts/pull-jar-release
+
+      - name: Terraform fmt/validate
+        run: |
+          terraform -chdir=infra fmt -check -recursive
+          terraform -chdir=infra init -input=false
+          terraform -chdir=infra validate
+
+      - name: Plan + assert (no ALLOW_JAR_PUBLISH)
+        run: |
+          terraform -chdir=infra plan -input=false -out=/tmp/wire-infra.tfplan
+          ./scripts/assert-tf-plan /tmp/wire-infra.tfplan
+
+      - name: Apply
+        run: terraform -chdir=infra apply -input=false /tmp/wire-infra.tfplan
+
+  publish-frontend:
+    name: Publish desk SPA
+    needs: changes
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -51,28 +147,13 @@ jobs:
           terraform_version: "1.9.8"
           terraform_wrapper: false
 
-      - name: Configure AWS credentials (OIDC)
-        uses: aws-actions/configure-aws-credentials@v4
+      - uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: arn:aws:iam::471112682820:role/wire-approval-gha-deploy
           aws-region: ${{ env.AWS_REGION }}
 
-      - name: Verify caller is deploy role
-        run: aws sts get-caller-identity
-
-      - name: Deterministic verify
-        run: ./scripts/verify
-
-      - name: Ship backend (immutable JAR → Terraform)
-        run: ./scripts/ship-backend
-
       - name: Publish desk SPA
         run: .cursor/skills/deploy-wire-approval/scripts/deploy-frontend.sh
 
-      - name: Report outputs
-        run: |
-          cd infra
-          echo "api_url=$(terraform output -raw api_url)"
-          echo "desk_url=$(terraform output -raw desk_url)"
-          echo "jar_release=$(terraform output -raw jar_release)"
-          echo "gha_deploy_role_arn=$(terraform output -raw gha_deploy_role_arn)"
+      - name: Report
+        run: echo "desk_url=$(terraform -chdir=infra output -raw desk_url)"
