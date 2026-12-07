@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Seed SSM with Google OAuth credentials so Terraform no longer depends on
+# ephemeral TF_VAR_* (empty vars used to plan-destroy the Cognito Google IdP).
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+PREFIX="${WIRE_GOOGLE_SSM_PREFIX:-/wire-approval}"
+ID_PARAM="${PREFIX}/google-oauth-client-id"
+SECRET_PARAM="${PREFIX}/google-oauth-client-secret"
+
+CLIENT_ID="${TF_VAR_google_oauth_client_id:-${GOOGLE_OAUTH_CLIENT_ID:-}}"
+CLIENT_SECRET="${TF_VAR_google_oauth_client_secret:-${GOOGLE_OAUTH_CLIENT_SECRET:-}}"
+
+if [[ -z "$CLIENT_ID" || -z "$CLIENT_SECRET" ]]; then
+  POOL_ID="$(cd "$ROOT/infra" && terraform output -raw cognito_user_pool_id)"
+  DETAILS="$(aws cognito-idp describe-identity-provider \
+    --user-pool-id "$POOL_ID" \
+    --provider-name Google \
+    --output json)"
+  CLIENT_ID="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["IdentityProvider"]["ProviderDetails"]["client_id"])' <<<"$DETAILS")"
+  CLIENT_SECRET="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["IdentityProvider"]["ProviderDetails"]["client_secret"])' <<<"$DETAILS")"
+fi
+
+if [[ -z "$CLIENT_ID" || -z "$CLIENT_SECRET" ]]; then
+  echo "REFUSING: no Google OAuth credentials (set TF_VAR_google_oauth_* or ensure Cognito IdP Google exists)" >&2
+  exit 2
+fi
+
+aws ssm put-parameter --name "$ID_PARAM" --type String --value "$CLIENT_ID" --overwrite >/dev/null
+aws ssm put-parameter --name "$SECRET_PARAM" --type SecureString --value "$CLIENT_SECRET" --overwrite >/dev/null
+echo "Seeded SSM: $ID_PARAM, $SECRET_PARAM"

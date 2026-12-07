@@ -1,0 +1,143 @@
+#!/usr/bin/env bash
+# Fail closed on unsafe wire-approval Terraform plans.
+# Usage: ./scripts/assert-tf-plan /path/to/plan.tfplan
+#
+# Env:
+#   ALLOW_JAR_PUBLISH=1  required when the plan republishes the shaded JAR to any
+#                        jar-backed Lambda (api, archiver, transfers_v2 workers).
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+PLAN="${1:-}"
+
+if [[ -z "$PLAN" || ! -f "$PLAN" ]]; then
+  echo "Usage: $0 <plan.tfplan>" >&2
+  exit 2
+fi
+
+JSON="$(mktemp)"
+trap 'rm -f "$JSON"' EXIT
+if [[ "$PLAN" == *.json ]]; then
+  cp "$PLAN" "$JSON"
+else
+  terraform -chdir="$ROOT/infra" show -json "$PLAN" >"$JSON"
+fi
+
+ALLOW_JAR_PUBLISH="${ALLOW_JAR_PUBLISH:-}"
+export ALLOW_JAR_PUBLISH
+
+python3 - "$JSON" <<'PY'
+import json, os, sys
+
+plan = json.load(open(sys.argv[1]))
+errors = []
+
+CORE_DESTROY_SUBSTRINGS = (
+    "aws_dynamodb_table.wire",
+    "aws_s3_bucket.audit",
+    "aws_sfn_state_machine",
+)
+
+JAR_LAMBDAS = {
+    "aws_lambda_function.api",
+    "aws_lambda_function.archiver",
+    'module.transfers_v2.aws_lambda_function.worker["score"]',
+    'module.transfers_v2.aws_lambda_function.worker["gate"]',
+    'module.transfers_v2.aws_lambda_function.worker["finalize"]',
+    'module.transfers_v2.aws_lambda_function.worker["rejection"]',
+    'module.transfers_v2.aws_lambda_function.worker["quarantine"]',
+}
+
+
+def walk_resources(mod, out):
+    for r in mod.get("resources") or []:
+        out[r["address"]] = r.get("values") or {}
+    for child in mod.get("child_modules") or []:
+        walk_resources(child, out)
+
+
+prior = {}
+root = ((plan.get("prior_state") or {}).get("values") or {}).get("root_module") or {}
+walk_resources(root, prior)
+
+hash_changers = {}  # addr -> (before, after_or_None)
+
+for rc in plan.get("resource_changes", []):
+    addr = rc.get("address", "")
+    change = rc.get("change") or {}
+    actions = set(change.get("actions") or [])
+    before = change.get("before") or {}
+    after = change.get("after") or {}
+    after_unknown = change.get("after_unknown") or {}
+
+    if actions & {"delete"} or actions == {"create", "delete"} or "replace" in actions:
+        if any(s in addr for s in CORE_DESTROY_SUBSTRINGS):
+            errors.append(
+                f"REFUSING: plan destroys/replaces protected resource {addr} actions={sorted(actions)}"
+            )
+
+    if "aws_cognito_identity_provider.google" in addr and actions & {"delete"}:
+        errors.append(
+            f"REFUSING: plan destroys Google IdP ({addr}). "
+            "Credentials must come from SSM (./scripts/seed-google-sso-ssm); "
+            "empty TF_VAR_google_oauth_* must not tear SSO down."
+        )
+
+    if addr in JAR_LAMBDAS and actions & {"update", "create", "replace"}:
+        b_hash = before.get("source_code_hash") or (prior.get(addr) or {}).get("source_code_hash")
+        a_hash = after.get("source_code_hash")
+        hash_unknown = bool(after_unknown.get("source_code_hash"))
+        if hash_unknown or (b_hash is not None and a_hash is not None and b_hash != a_hash):
+            hash_changers[addr] = (b_hash, a_hash)
+
+if hash_changers:
+    if os.environ.get("ALLOW_JAR_PUBLISH") != "1":
+        errors.append(
+            "REFUSING: plan republishes shaded-JAR Lambda(s) without ALLOW_JAR_PUBLISH=1. "
+            f"changing={sorted(hash_changers)}. "
+            "Backend ship: package-backend.sh then ALLOW_JAR_PUBLISH=1. "
+            "Infra-only: do not re-package; do not -target a subset of jar Lambdas."
+        )
+
+    # Atomic publish: every jar Lambda still on an old hash must move to the same target.
+    target_hashes = {a for _, a in hash_changers.values() if a}
+    if len(target_hashes) > 1:
+        errors.append(f"REFUSING: jar Lambdas target multiple hashes: {sorted(target_hashes)}")
+    target = next(iter(target_hashes), None)
+    if target is None:
+        # after unknown — use local file hash via any before inequality set
+        target = "UNKNOWN"
+
+    stale = []
+    for addr in sorted(JAR_LAMBDAS):
+        cur = (prior.get(addr) or {}).get("source_code_hash")
+        if cur is None:
+            continue
+        if target != "UNKNOWN" and cur == target:
+            continue
+        if addr not in hash_changers:
+            stale.append(f"{addr} (still {cur})")
+    if stale and target != "UNKNOWN":
+        errors.append(
+            "REFUSING: partial shaded-JAR publish — stale Lambdas not in plan: "
+            + ", ".join(stale)
+            + f". Changing={sorted(hash_changers)}. Apply api+archiver+transfers_v2 workers together."
+        )
+    elif stale and target == "UNKNOWN":
+        errors.append(
+            "REFUSING: partial shaded-JAR publish (hash unknown after apply) — not updating: "
+            + ", ".join(stale)
+        )
+
+outs = plan.get("output_changes") or {}
+g = outs.get("google_sso_enabled") or {}
+before_g, after_g = g.get("before"), g.get("after")
+if before_g is True and after_g is False:
+    errors.append("REFUSING: google_sso_enabled would flip true→false.")
+
+if errors:
+    print("\n".join(errors), file=sys.stderr)
+    sys.exit(3)
+
+print("assert-tf-plan: OK")
+PY

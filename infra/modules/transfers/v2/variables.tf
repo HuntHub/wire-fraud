@@ -11,7 +11,11 @@ variable "partition" {
   type = string
 }
 
-variable "jar_file" {
+variable "jar_s3_bucket" {
+  type = string
+}
+
+variable "jar_s3_key" {
   type = string
 }
 

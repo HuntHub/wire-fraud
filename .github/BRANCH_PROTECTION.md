@@ -2,11 +2,15 @@
 
 Configure GitHub branch protection (or rulesets) on `main` with the jobs below.
 
-**GitHub Free + private repos cannot enable branch protection / rulesets.** Use GitHub Pro, an org plan, or make the repo public first — otherwise these checks can still *run* on PRs but cannot be *required* to merge.
+**GitHub Free + private repos cannot enable branch protection / rulesets.** This repo targets **public + Free**: Actions minutes on `ubuntu-latest` are free for public repos, and branch protection / required checks can be enabled. If the repo is ever made private again, Free still runs Actions (~$12/mo compute) but cannot require checks without Pro/org.
 
 ## Required status checks
 1. `Deterministic, Slice and Empirical Gate` (job in `.github/workflows/agent-governance.yml`)
 2. `Independent Architectural Audit` (deterministic `./scripts/audit-architecture`; fails closed)
+
+## Production deploy
+- `Deploy` (`.github/workflows/deploy.yml`) runs on `main` via GitHub OIDC → `wire-approval-gha-deploy`. It is the release authority (verify → ship-backend → frontend). Not a PR required check — a post-merge ship.
+- Free-tier: public repo + `ubuntu-latest` only; doc-only pushes are `paths-ignore`d so they do not burn a ship.
 
 ## Review / merge rules
 - Require at least one approving review from someone other than the PR author (or CODEOWNERS).

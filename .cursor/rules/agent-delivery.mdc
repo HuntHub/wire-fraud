@@ -19,3 +19,12 @@ alwaysApply: true
 
 ## Domain invariants (never regress)
 Segregation of Duties, `RequestIdentityResolver` exclusivity, zero `taskToken` in responses, SHA-256 audit hash chain, and local/AWS parity for repositories and Step Functions ASL.
+
+## Terraform deploy hygiene
+- **Production ship:** GitHub Actions `Deploy` on `main` (OIDC). Local `./scripts/ship-backend` is break-glass only.
+- Backend code: immutable S3 release + pin. Infra-only: `./scripts/pull-jar-release` then plan/apply — do not re-package.
+- Remote state required (`./scripts/bootstrap-tf-backend`). Run `./scripts/assert-tf-plan` before every apply.
+- Shaded JAR publishes are atomic (`ALLOW_JAR_PUBLISH=1`); never `-target` a subset of api/archiver/workers.
+- Google SSO credentials live in SSM (`./scripts/seed-google-sso-ssm`); empty `TF_VAR_google_oauth_*` must not destroy the IdP.
+
+

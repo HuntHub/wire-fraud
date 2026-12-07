@@ -11,6 +11,16 @@ output "audit_bucket_name" {
   value = aws_s3_bucket.audit.bucket
 }
 
+output "artifacts_bucket_name" {
+  description = "S3 bucket for immutable shaded JAR releases (ship-backend)."
+  value       = aws_s3_bucket.artifacts.bucket
+}
+
+output "jar_release" {
+  description = "Pinned backend release id currently applied by Terraform."
+  value       = var.jar_release
+}
+
 output "state_machine_arn" {
   value = module.transfers_v2.state_machine_arn
 }
@@ -50,7 +60,7 @@ output "cognito_persona_usernames" {
 }
 
 output "google_sso_enabled" {
-  description = "True when Google IdP credentials were provided to Terraform."
+  description = "True when Google IdP is managed (SSM or TF_VAR credentials loaded)."
   value       = nonsensitive(local.google_sso_enabled)
 }
 
@@ -63,4 +73,14 @@ output "invite_hmac_secret" {
   description = "HMAC secret for ./scripts/mint-desk-invite (sensitive)."
   value       = random_password.invite_hmac.result
   sensitive   = true
+}
+
+output "ops_dashboard_name" {
+  description = "CloudWatch dashboard name for desk ops metrics."
+  value       = aws_cloudwatch_dashboard.desk.dashboard_name
+}
+
+output "ops_dashboard_url" {
+  description = "Console URL for the Wire Desk CloudWatch ops dashboard."
+  value       = "https://${data.aws_region.current.name}.console.aws.amazon.com/cloudwatch/home?region=${data.aws_region.current.name}#dashboards:name=${aws_cloudwatch_dashboard.desk.dashboard_name}"
 }

@@ -1,14 +1,20 @@
 variable "google_oauth_client_id" {
-  description = "Google OAuth 2.0 Web client ID. Empty disables Google SSO."
+  description = "Optional override for Google OAuth client ID. Prefer SSM /wire-approval/google-oauth-client-id (see ./scripts/seed-google-sso-ssm)."
   type        = string
   default     = ""
 }
 
 variable "google_oauth_client_secret" {
-  description = "Google OAuth 2.0 Web client secret. Empty disables Google SSO."
+  description = "Optional override for Google OAuth client secret. Prefer SSM /wire-approval/google-oauth-client-secret."
   type        = string
   sensitive   = true
   default     = ""
+}
+
+variable "google_sso_managed" {
+  description = "When true (default), Google IdP stays enabled and credentials come from SSM unless TF_VAR overrides are set. Set false only for an intentional SSO teardown."
+  type        = bool
+  default     = true
 }
 
 variable "google_sso_default_role" {
@@ -23,8 +29,25 @@ variable "google_sso_tenants" {
   default     = ["northstar", "harbor"]
 }
 
+data "aws_ssm_parameter" "google_oauth_client_id" {
+  count = var.google_sso_managed && trimspace(var.google_oauth_client_id) == "" ? 1 : 0
+  name  = "/wire-approval/google-oauth-client-id"
+}
+
+data "aws_ssm_parameter" "google_oauth_client_secret" {
+  count           = var.google_sso_managed && trimspace(var.google_oauth_client_secret) == "" ? 1 : 0
+  name            = "/wire-approval/google-oauth-client-secret"
+  with_decryption = true
+}
+
 locals {
-  google_sso_enabled = trimspace(var.google_oauth_client_id) != "" && trimspace(var.google_oauth_client_secret) != ""
+  google_oauth_client_id = trimspace(var.google_oauth_client_id) != "" ? var.google_oauth_client_id : (
+    length(data.aws_ssm_parameter.google_oauth_client_id) > 0 ? data.aws_ssm_parameter.google_oauth_client_id[0].value : ""
+  )
+  google_oauth_client_secret = trimspace(var.google_oauth_client_secret) != "" ? var.google_oauth_client_secret : (
+    length(data.aws_ssm_parameter.google_oauth_client_secret) > 0 ? data.aws_ssm_parameter.google_oauth_client_secret[0].value : ""
+  )
+  google_sso_enabled = var.google_sso_managed && trimspace(local.google_oauth_client_id) != "" && trimspace(local.google_oauth_client_secret) != ""
 }
 
 data "archive_file" "cognito_pre_token" {
@@ -44,13 +67,13 @@ resource "aws_iam_role_policy_attachment" "cognito_pre_token_logs" {
 }
 
 resource "aws_lambda_function" "cognito_pre_token" {
-  function_name = "wire-approval-cognito-pre-token"
-  role          = aws_iam_role.cognito_pre_token.arn
-  handler       = "index.handler"
-  runtime       = "nodejs20.x"
-  filename      = data.archive_file.cognito_pre_token.output_path
+  function_name    = "wire-approval-cognito-pre-token"
+  role             = aws_iam_role.cognito_pre_token.arn
+  handler          = "index.handler"
+  runtime          = "nodejs20.x"
+  filename         = data.archive_file.cognito_pre_token.output_path
   source_code_hash = data.archive_file.cognito_pre_token.output_base64sha256
-  timeout       = 5
+  timeout          = 5
 
   environment {
     variables = {
@@ -76,8 +99,9 @@ resource "aws_cognito_identity_provider" "google" {
   provider_type = "Google"
 
   provider_details = {
-    client_id                     = var.google_oauth_client_id
-    client_secret                 = var.google_oauth_client_secret
+    # nonsensitive: client_id is public; SSM/data wiring must not flip IdP drift every plan.
+    client_id                     = nonsensitive(local.google_oauth_client_id)
+    client_secret                 = local.google_oauth_client_secret
     authorize_scopes              = "openid email profile"
     attributes_url_add_attributes = "true"
   }
@@ -85,5 +109,17 @@ resource "aws_cognito_identity_provider" "google" {
   attribute_mapping = {
     email    = "email"
     username = "sub"
+  }
+
+  lifecycle {
+    prevent_destroy = true
+    # Cognito fills these IdP endpoints after create; chasing them causes perpetual in-place updates.
+    ignore_changes = [
+      provider_details["attributes_url"],
+      provider_details["authorize_url"],
+      provider_details["oidc_issuer"],
+      provider_details["token_request_method"],
+      provider_details["token_url"],
+    ]
   }
 }

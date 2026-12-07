@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# Gold-path backend ship: package → upload immutable JAR to S3 → pin release → terraform apply.
+# Usage: ./scripts/ship-backend [--skip-package] [--plan-only]
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+
+SKIP_PACKAGE=0
+PLAN_ONLY=0
+for arg in "$@"; do
+  case "$arg" in
+    --skip-package) SKIP_PACKAGE=1 ;;
+    --plan-only) PLAN_ONLY=1 ;;
+    -h|--help)
+      echo "Usage: $0 [--skip-package] [--plan-only]"
+      exit 0
+      ;;
+    *)
+      echo "Unknown arg: $arg" >&2
+      exit 2
+      ;;
+  esac
+done
+
+if [[ "$SKIP_PACKAGE" -eq 0 ]]; then
+  .cursor/skills/deploy-wire-approval/scripts/package-backend.sh
+fi
+
+JAR="$ROOT/backend/target/wire-approval-engine.jar"
+test -f "$JAR"
+
+RELEASE="$(git -C "$ROOT" rev-parse HEAD)"
+HASH="$(python3 -c 'import base64,hashlib,sys; print(base64.b64encode(hashlib.sha256(open(sys.argv[1],"rb").read()).digest()).decode())' "$JAR")"
+KEY="releases/${RELEASE}/wire-approval-engine.jar"
+
+echo "RELEASE=$RELEASE"
+echo "HASH=$HASH"
+
+cd "$ROOT/infra"
+terraform init -input=false >/dev/null
+
+# Pin file must exist before any apply (required variables).
+cat >"$ROOT/infra/release.auto.tfvars" <<EOF
+jar_release      = "${RELEASE}"
+jar_base64sha256 = "${HASH}"
+EOF
+
+# Ensure artifacts bucket exists before upload (first ship / new account).
+if ! terraform state show aws_s3_bucket.artifacts >/dev/null 2>&1; then
+  echo "Creating artifacts bucket..."
+  terraform apply -input=false -auto-approve \
+    -target=aws_s3_bucket.artifacts \
+    -target=aws_s3_bucket_versioning.artifacts \
+    -target=aws_s3_bucket_server_side_encryption_configuration.artifacts \
+    -target=aws_s3_bucket_public_access_block.artifacts \
+    -target=aws_s3_bucket_ownership_controls.artifacts
+fi
+
+BUCKET="$(terraform output -raw artifacts_bucket_name)"
+test -n "$BUCKET"
+echo "BUCKET=$BUCKET"
+
+aws s3 cp "$JAR" "s3://${BUCKET}/${KEY}"
+META="$(mktemp)"
+python3 -c 'import json,sys; json.dump({"release":sys.argv[1],"base64sha256":sys.argv[2],"key":sys.argv[3]}, open(sys.argv[4],"w"))' \
+  "$RELEASE" "$HASH" "$KEY" "$META"
+aws s3 cp "$META" "s3://${BUCKET}/metadata/current.json" --content-type application/json
+rm -f "$META"
+
+echo "Wrote infra/release.auto.tfvars"
+
+aws sts get-caller-identity
+terraform plan -input=false -out=/tmp/wire-approval.tfplan
+ALLOW_JAR_PUBLISH=1 "$ROOT/scripts/assert-tf-plan" /tmp/wire-approval.tfplan
+
+if [[ "$PLAN_ONLY" -eq 1 ]]; then
+  echo "PLAN_ONLY=1 — not applying"
+  terraform show -no-color /tmp/wire-approval.tfplan | grep -E '^Plan:' || true
+  exit 0
+fi
+
+terraform apply -input=false /tmp/wire-approval.tfplan
+echo "SHIP_BACKEND_OK release=$RELEASE"
+terraform output -no-color

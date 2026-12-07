@@ -65,9 +65,10 @@ resource "aws_lambda_function" "worker" {
   memory_size      = 1024
   timeout          = each.value.timeout
   handler          = each.value.handler
-  filename         = var.jar_file
-  source_code_hash = var.jar_hash
-  publish          = true
+  s3_bucket         = var.jar_s3_bucket
+  s3_key            = var.jar_s3_key
+  source_code_hash  = var.jar_hash
+  publish           = true
 
   snap_start {
     apply_on = "PublishedVersions"

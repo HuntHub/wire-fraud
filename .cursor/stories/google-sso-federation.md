@@ -1,6 +1,6 @@
 # Story: Google SSO federation (testable IdP path)
 
-Status: **implemented in repo** — apply with `TF_VAR_google_oauth_client_id` / `TF_VAR_google_oauth_client_secret`, then deploy SPA.
+Status: **implemented in repo** — credentials in SSM (`./scripts/seed-google-sso-ssm`); optional `TF_VAR_google_oauth_*` overrides only. Empty env vars must not destroy the IdP.
 
 ## Goal
 
@@ -28,7 +28,7 @@ Per-customer IdP registry UI, email-domain discovery, SCIM, pool-per-tenant. See
    (terraform output `cognito_hosted_ui_domain`).
 3. Authorized JS origins: CloudFront desk URL + `http://127.0.0.1:5173` if needed.
 4. Apply with:  
-   `TF_VAR_google_oauth_client_id=… TF_VAR_google_oauth_client_secret=…`
+   `./scripts/seed-google-sso-ssm` (or one-time `TF_VAR_google_oauth_*` then seed)
 
 ## Acceptance
 

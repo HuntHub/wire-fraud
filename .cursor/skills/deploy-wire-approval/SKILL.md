@@ -5,57 +5,40 @@ description: Builds the wire-approval Java 21 backend JAR and deploys it with Te
 
 # Deploy wire approval
 
-Terraform in `infra/` is the only deploy path. It publishes one shaded JAR to the API Lambda and the worker Lambdas, plus Cognito + S3/CloudFront for the desk. After apply, publish the SPA with `.cursor/skills/deploy-wire-approval/scripts/deploy-frontend.sh` (sets `VITE_API_BASE_URL` and Cognito env from Terraform outputs).
+## Production path (source of truth)
 
-Run AWS and Terraform with unrestricted permissions. Use the default credentials in `~/.aws`. Region is `us-east-1` unless the environment overrides it.
+**GitHub Actions `Deploy` workflow** (`.github/workflows/deploy.yml`) on `main`:
 
-## When to apply
+1. OIDC → IAM role `wire-approval-gha-deploy` (no long-lived access keys)
+2. `./scripts/verify`
+3. `./scripts/ship-backend` — package → S3 `releases/<git-sha>/` → pin → Terraform apply (all jar Lambdas)
+4. `deploy-frontend.sh` — CloudFront desk
 
-- Plan, preview, or "what would change": package, then `terraform plan`. Stop.
-- Deploy, apply, or ship: package, plan, then `terraform apply`.
-- `terraform destroy` only when the user explicitly asks. Audit objects use governance retention for 3 days, so deleting the bucket can fail until that window ends.
+Remote Terraform state: S3 `wire-approval-tfstate-<account>` + DynamoDB lock `wire-approval-terraform-locks` (`./scripts/bootstrap-tf-backend` once).
 
-If the plan destroys or replaces the DynamoDB table, the state machine, or the audit bucket, stop and report that before applying.
+Interview / ops framing: **CI is the release authority**; the laptop is not.
 
-## Package
+## Break-glass (local)
 
-From the repo root:
-
-```bash
-.cursor/skills/deploy-wire-approval/scripts/package-backend.sh
-```
-
-The script points `JAVA_HOME` at Homebrew `openjdk@21` and runs `mvn clean package` in `backend/`. Stop if tests or the build fail. The JAR must be `backend/target/wire-approval-engine.jar`. Terraform hashes that path (`jar_path`) and publishes a new Lambda version. The `live` aliases follow that version. API Gateway and Step Functions invoke the alias, not `$LATEST`.
-
-## Plan and apply
+Same scripts CI runs — only when main/OIDC is unavailable or for emergency hotfix. Requires AWS creds that can assume the same blast radius, remote state initialized, and `infra/release.auto.tfvars` (from prior ship or `./scripts/pull-jar-release`).
 
 ```bash
-cd infra
-terraform init -input=false
-aws sts get-caller-identity
-terraform plan -input=false -out=/tmp/wire-approval.tfplan
-```
-
-Tell the user the account, user ARN, region, and the add / change / destroy counts before applying.
-
-Apply only for an explicit deploy request, and only when the plan does not destroy the table, state machine, or audit bucket:
-
-```bash
-terraform apply -input=false /tmp/wire-approval.tfplan
-```
-
-### Background applies (default)
-
-Always run `terraform plan` (when paired with apply), `terraform apply`, and `deploy-frontend.sh` as **background shells** (`block_until_ms: 0`) so a queued user message cannot cancel SnapStart/Lambda publishes mid-flight. Watch for `Apply complete!`, `Error:`, and a final `DEPLOY_DONE` marker; smoke-check the terminal once after start, then leave the chat free. Do **not** run two applies against the same `infra/` state in parallel (Terraform state lock). Package can stay foreground if it finishes quickly; if packaging is slow, background that too and chain apply after it succeeds.
-
-Do not commit `.terraform/`, `*.tfstate`, or plan files. Commit `.terraform.lock.hcl` only when the user asks to commit Terraform changes.
-
-## Report
-
-After apply, print `api_url`, `desk_url`, `cognito_hosted_ui_domain`, `cognito_client_id`, `cognito_operator_username`, `table_name`, `audit_bucket_name`, and `state_machine_arn`. Then run:
-
-```bash
+./scripts/ship-backend              # backend
+./scripts/pull-jar-release          # infra-only pin sync
+cd infra && terraform plan/apply    # infra-only (unchanged pin ⇒ no Lambda code churn)
 .cursor/skills/deploy-wire-approval/scripts/deploy-frontend.sh
 ```
 
-First Cognito login uses `desk_operator_temporary_password` (default in `infra/variables` / `cognito.tf`); Hosted UI forces a password change.
+Never `-target` a subset of jar-backed Lambdas. Never deploy from a local-only Terraform state.
+
+## Google SSO
+
+SSM via `./scripts/seed-google-sso-ssm`. Empty `TF_VAR_google_oauth_*` must not destroy the IdP.
+
+## Plan gate
+
+Every apply path runs `./scripts/assert-tf-plan` (ship-backend sets `ALLOW_JAR_PUBLISH=1`).
+
+## Background applies (agents)
+
+Long `terraform apply` / ship / frontend publish: background shells (`block_until_ms: 0`). Do not parallel-apply the same state.

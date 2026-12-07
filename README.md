@@ -38,13 +38,16 @@ The tests cover risk scoring, segregation of duties, and hash-chain tamper detec
 
 ## Deploy
 
+**Production:** push to `main` → GitHub Actions `Deploy` (OIDC → AWS) runs verify, `./scripts/ship-backend` (immutable JAR release + Terraform), then publishes the desk SPA.
+
+One-time account bootstrap (remote state + first OIDC role apply):
+
 ```bash
-cd infra
-terraform init
-terraform apply
+./scripts/bootstrap-tf-backend
+./scripts/ship-backend   # or infra apply after pull-jar-release — creates gha_deploy_role_arn
 ```
 
-Copy the `api_url` output. Objects in the audit bucket stay locked for 3 days, so `terraform destroy` can fail until that window passes.
+Break-glass local ship uses the same scripts; do not use laptop-only Terraform state. Objects in the audit bucket stay locked for 3 days, so `terraform destroy` can fail until that window passes.
 
 ## Run the desk (local API, no Cognito)
 

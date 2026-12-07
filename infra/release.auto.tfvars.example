@@ -1,0 +1,3 @@
+# Copy to release.auto.tfvars (gitignored) or run ./scripts/ship-backend / ./scripts/pull-jar-release.
+jar_release      = "REPLACE_WITH_GIT_SHA"
+jar_base64sha256 = "REPLACE_WITH_BASE64_SHA256_OF_JAR"

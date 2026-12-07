@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Fetch metadata/current.json from the artifacts bucket into infra/release.auto.tfvars
+# so infra-only terraform plans do not need a local JAR.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT/infra"
+
+BUCKET="$(terraform output -raw artifacts_bucket_name)"
+META="$(mktemp)"
+aws s3 cp "s3://${BUCKET}/metadata/current.json" "$META"
+python3 - "$META" "$ROOT/infra/release.auto.tfvars" <<'PY'
+import json, sys
+meta = json.load(open(sys.argv[1]))
+open(sys.argv[2], "w").write(
+    f'jar_release      = "{meta["release"]}"\n'
+    f'jar_base64sha256 = "{meta["base64sha256"]}"\n'
+)
+print(f'Pinned release={meta["release"]} → {sys.argv[2]}')
+PY
+rm -f "$META"

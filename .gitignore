@@ -8,6 +8,7 @@ cdk.out/
 crash.log
 override.tf
 override.tf.json
+infra/release.auto.tfvars
 .idea/
 *.iml
 .DS_Store

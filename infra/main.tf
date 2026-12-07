@@ -4,7 +4,8 @@ module "transfers_v2" {
   version_tag        = "v2"
   name_suffix        = "-v2"
   partition          = data.aws_partition.current.partition
-  jar_file           = local.jar_file
+  jar_s3_bucket      = local.jar_s3_bucket
+  jar_s3_key         = local.jar_s3_key
   jar_hash           = local.jar_hash
   table_name         = aws_dynamodb_table.wire.name
   table_policy_arn   = aws_iam_policy.table_access.arn
