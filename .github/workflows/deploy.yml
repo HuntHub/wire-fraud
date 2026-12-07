@@ -67,10 +67,19 @@ jobs:
           cache: maven
           cache-dependency-path: backend/pom.xml
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
       - uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: "1.9.8"
           terraform_wrapper: false
+
+      - name: Install frontend deps (verify typecheck/lint)
+        run: npm --prefix frontend ci
 
       - uses: aws-actions/configure-aws-credentials@v4
         with:
@@ -151,6 +160,9 @@ jobs:
         with:
           role-to-assume: arn:aws:iam::471112682820:role/wire-approval-gha-deploy
           aws-region: ${{ env.AWS_REGION }}
+
+      - name: Terraform init (remote state for outputs)
+        run: terraform -chdir=infra init -input=false
 
       - name: Publish desk SPA
         run: .cursor/skills/deploy-wire-approval/scripts/deploy-frontend.sh
