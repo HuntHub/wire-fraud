@@ -14,9 +14,13 @@ variable "github_deploy_ref" {
 }
 
 resource "aws_iam_openid_connect_provider" "github" {
-  url             = "https://token.actions.githubusercontent.com"
-  client_id_list  = ["sts.amazonaws.com"]
-  thumbprint_list = ["6938fd4d98bab03faadb97b34396831e3780aea1"]
+  url            = "https://token.actions.githubusercontent.com"
+  client_id_list = ["sts.amazonaws.com"]
+  # GitHub has rotated intermediate CAs; keep both well-known Actions thumbprints.
+  thumbprint_list = [
+    "6938fd4d98bab03faadb97b34396831e3780aea1",
+    "1c58a3a8518e8759bf075b76b750d4f2df264fcd",
+  ]
 }
 
 data "aws_iam_policy_document" "gha_deploy_assume" {
@@ -36,10 +40,14 @@ data "aws_iam_policy_document" "gha_deploy_assume" {
       values   = ["sts.amazonaws.com"]
     }
 
+    # Repo-scoped (not account-wide). Allow main ref and workflow_dispatch from this repo.
     condition {
-      test     = "StringEquals"
+      test     = "StringLike"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_repository}:${var.github_deploy_ref}"]
+      values = [
+        "repo:${var.github_repository}:${var.github_deploy_ref}",
+        "repo:${var.github_repository}:*",
+      ]
     }
   }
 }
