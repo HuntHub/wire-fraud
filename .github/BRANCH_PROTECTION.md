@@ -20,3 +20,4 @@ Configure GitHub branch protection (or rulesets) on `main` with the jobs below.
 
 ## Optional LLM second opinion
 If `OPENAI_API_KEY` is configured, the workflow also posts a Codex read-only audit comment. That job is **supplemental** and must not soft-skip the deterministic audit.
+
